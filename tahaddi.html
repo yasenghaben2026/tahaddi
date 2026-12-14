@@ -62,6 +62,7 @@
     </script>
 
     <style>
+        .panel-head-hidden { display: none !important; }
         body {
             font-family: 'Cairo', sans-serif;
             background-color: #0B0F19;
@@ -267,7 +268,7 @@
                         <i class="fas fa-shield-halved text-indigo-400"></i>
                         <span>إنشاء غرفة أونلاين جديدة</span>
                     </h4>
-                    <button onclick="document.getElementById('create-room-panel').classList.add('hidden')" class="text-slate-400 hover:text-white text-sm">إغلاق</button>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">إغلاق</button>
                 </div>
 
                 <!-- Privacy & Rejoin Note -->
@@ -287,17 +288,19 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-400 mb-1.5">كود الغرفة المخصص (3 - 12 حرف/رقم)</label>
                         <div class="flex gap-2 items-stretch">
-                            <input id="create-room-code" type="text" maxlength="12" placeholder="مثال: SHILLA2026" class="flex-1 min-w-0 px-3 py-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-white uppercase tracking-wider text-center focus:outline-none focus:border-indigo-500 font-black text-base">
+                            <input id="create-room-code" type="text" maxlength="12" placeholder="مثال: SHILLA" class="flex-1 min-w-0 px-3 py-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-white uppercase tracking-wider text-center focus:outline-none focus:border-indigo-500 font-black text-base">
                             <button type="button" id="btn-random-code" onclick="suggestRandomRoomCode()" class="shrink-0 px-3 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-indigo-500/50 text-indigo-200 text-[11px] font-extrabold btn-press flex flex-col items-center justify-center gap-0.5 leading-tight">
                                 <i class="fas fa-dice text-sm"></i><span>كود عشوائي</span>
                             </button>
                         </div>
                     </div>
                 </div>
-                <button onclick="createCustomOnlineRoom()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold shadow-lg shadow-indigo-600/30 btn-press">
+                <button onclick="createFromModal()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold shadow-lg shadow-indigo-600/30 btn-press">
                     إنشاء الغرفة والانتقال للاختيار <i class="fas fa-arrow-left mr-1"></i>
                 </button>
             </div>
+
+            <div id="panel-stash" class="hidden"></div>
 
             <!-- Join Room Input Box -->
             <div id="join-room-panel" class="hidden glass-card rounded-3xl p-6 border border-pink-500/50 space-y-4 card-pop">
@@ -306,7 +309,7 @@
                         <i class="fas fa-key text-pink-400"></i>
                         <span>الانضمام أو استكمال لعبة أونلاين</span>
                     </h4>
-                    <button onclick="document.getElementById('join-room-panel').classList.add('hidden')" class="text-slate-400 hover:text-white text-sm">إغلاق</button>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">إغلاق</button>
                 </div>
                 <p class="text-xs text-slate-400">
                     أدخل كود الغرفة الذي وصلك من صديقك (أو كود غرفتك السابقة لإكمال اللعب) واكتب اسمك:
@@ -321,7 +324,7 @@
                         <input id="join-room-code" type="text" maxlength="12" placeholder="اكتب الكود هنا" class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-white uppercase tracking-wider text-center focus:outline-none focus:border-pink-500 font-black text-base">
                     </div>
                 </div>
-                <button onclick="joinOnlineRoom()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold shadow-lg shadow-pink-600/30 btn-press">
+                <button onclick="joinFromModal()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold shadow-lg shadow-pink-600/30 btn-press">
                     دخول الغرفة الآن <i class="fas fa-bolt mr-1"></i>
                 </button>
             </div>
@@ -573,6 +576,8 @@
             </div>
 
             <!-- PHASE B: 3 CHOICES (QUESTIONS / CHALLENGE / TEAM CHALLENGE) -->
+            <div id="turn-banner" class="hidden text-center text-sm font-extrabold rounded-2xl px-4 py-3 border"></div>
+
             <div id="phase-choice" class="hidden glass-card rounded-3xl p-6 text-center space-y-6 card-pop">
                 <div class="space-y-2">
                     <span id="turn-reason-badge" class="inline-block px-4 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-300 text-xs font-extrabold">
@@ -1677,6 +1682,13 @@
 
         let createRoomBusy = false;
         let myDevicePlayerId = localStorage.getItem('tahadi_device_player_id') || null;
+        // حالة انتقال القيادة بين الأجهزة: محاولة واحدة، ورسالة واحدة، بلا تعارض
+        let hostClaim = null;      // { epoch, at, reason } محاولة استلام لسه مستنية تأكيد الغرفة
+        let lastYieldAt = 0;       // آخر مرة سلّمنا القيادة
+        let lastTakeoverAt = 0;    // آخر مرة استلمنا القيادة
+        let staleStreak = 0;       // عدد النبضات المتتالية اللي الغرفة فيها محتاجة منشئ
+        let lastRemotePlayers = null; // آخر قائمة لاعبين جاية من الغرفة (عشان جهاز غير المنشئ ما يشيلش حد)
+        let lastRemoteLeftIds = null; // آخر قائمة خارجين من الغرفة، عشان ما يتمسحوش بالغلط
         let myDevicePlayerName = localStorage.getItem('tahadi_device_player_name') || '';
         function myToken() {
             let t = localStorage.getItem('tahadi_device_token');
@@ -2146,6 +2158,25 @@
                     return out;
                 })
             };
+            // جهاز غير المنشئ ما يقدرش يشيل لاعبين من الغرفة: بنبعت نفس قائمة الغرفة،
+            // وبنحدّث منها بس علامة «غايب» بتاعتنا. ده يمنع أي جهاز من تفريغ الغرفة بالغلط.
+            if (saveObj.mode === 'online' && saveObj.roomCode && !isHost() && Array.isArray(lastRemotePlayers) && lastRemotePlayers.length) {
+                const localById = new Map((gameState.players || []).map(pp => [pp.id, pp]));
+                const merged = lastRemotePlayers.map(rp => {
+                    const lp = localById.get(rp.id);
+                    return lp ? { ...rp, away: !!lp.away, awayAt: lp.awayAt || 0 } : { ...rp };
+                });
+                const mineP = localById.get(myDevicePlayerId);
+                const myLeft = (gameState.leftIds || []).includes(myDevicePlayerId);
+                if (mineP && !myLeft && !merged.some(pp => pp.id === mineP.id)) merged.push({ ...mineP });
+                saveObj.players = merged;
+                // نفس الحكاية للخارجين: بنكتب قائمة الغرفة زي ما هي، وبنضيف نفسنا بس لو احنا اللي خرجنا
+                if (Array.isArray(lastRemoteLeftIds)) {
+                    saveObj.leftIds = myLeft
+                        ? Array.from(new Set([...lastRemoteLeftIds, myDevicePlayerId])).slice(0, 12)
+                        : lastRemoteLeftIds.slice();
+                }
+            }
             delete saveObj.memberUids;
             return saveObj;
         }
@@ -2389,7 +2420,10 @@
                 if (!local) return { ...p, score: 0, missed: 0, lifelines: { hint: 1, '5050': 1, skip: 1 } };
                 return { ...p, score: local.score, missed: local.missed, lifelines: local.lifelines };
             });
-            const leftIds = new Set(Array.isArray(remote.leftIds) ? remote.leftIds.filter(x => typeof x === 'string') : []);
+            lastRemotePlayers = players.map(p => ({ ...p }));
+            lastRemoteLeftIds = Array.isArray(remote.leftIds) ? remote.leftIds.filter(x => typeof x === 'string').slice(0, 12) : [];
+            const leftIds = new Set((Array.isArray(remote.leftIds) ? remote.leftIds.filter(x => typeof x === 'string') : [])
+                .filter(id => id !== myDevicePlayerId));
             players = players.filter(p => !leftIds.has(p.id));
             if (hostHere && players.length) {
                 // لا يحذف لاعباً من قائمة الغرفة غير جهاز المنشئ، إلا اللي خرج بنفسه
@@ -2420,7 +2454,7 @@
                 // تغيير المنشئ مقبول فقط إذا كان المنشئ السابق خرج فعلاً من الغرفة
                 if (remoteHost === hostId || !ids.has(hostId)) hostId = remoteHost;
             }
-            if (gameState.hostId === myDevicePlayerId && hostId !== myDevicePlayerId && gameState.mode === 'online') {
+            if (gameState.hostId === myDevicePlayerId && hostId !== myDevicePlayerId && gameState.mode === 'online' && !hostClaim) {
                 window.__hostYielded = true;
             }
 
@@ -2530,6 +2564,22 @@
 
             gameState = next;
 
+            // استلام القيادة بيتأكد من حالة الغرفة نفسها: لو الغرفة بقت عليّا يبقى خدت القيادة،
+            // ولو حد تاني كسب يبقى محاولتي بتتشال من غير أي رسالة (عشان ما يطلعش رسالتين متضادتين)
+            if (hostClaim) {
+                if (hostId === myDevicePlayerId && hostEpoch >= hostClaim.epoch) {
+                    const reason = hostClaim.reason;
+                    hostClaim = null;
+                    lastTakeoverAt = Date.now();
+                    staleStreak = 0;
+                    window.__pendingHostToast = reason === 'stale'
+                        ? 'منشئ الغرفة اختفى من دقيقتين، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.'
+                        : 'انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.';
+                } else if (hostId !== myDevicePlayerId) {
+                    hostClaim = null;
+                }
+            }
+
             // جهاز المنشئ يستعيد الإجابة الصحيحة والقاعدة الكاملة بعد أن حُذفت من البث
             if (gameState.currentCard && gameState.currentCard.answer == null) {
                 const a = answerFor(gameState.currentCard);
@@ -2620,23 +2670,50 @@
             }
         }
 
+        // لما المنشئ يرجع للصفحة بعد ما كانت في الخلفية، بيعيد نبضته على طول
+        document.addEventListener('visibilitychange', () => {
+            try {
+                if (!document.hidden && isHost() && gameState.mode === 'online' && gameState.roomCode) {
+                    gameState.hostBeatAt = Date.now();
+                    persistState(true);
+                }
+            } catch (e) { /* ignore */ }
+        });
+
         // نبضة كل ثانية على جهاز المنشئ: تنقذ الجولة من الغياب وتعتمد الإجابة تلقائياً
         setInterval(async () => {
             const now = Date.now();
             const activePhases = ['wheel', 'choice', 'team_author', 'card', 'handoff'];
 
+            // رسالة تسليم القيادة: مرة واحدة، والجهاز ما ياخدش القيادة في نفس اللحظة
             if (window.__hostYielded) {
                 window.__hostYielded = false;
-                showToast('القيادة اتنقلت لجهاز تاني بعد ما وقف نبض غرفتك، خليك مكمّل معاهم عادي.', 'warning');
+                hostClaim = null;
+                staleStreak = 0;
+                lastYieldAt = now;
+                hostTransitionToast('القيادة اتنقلت لجهاز تاني بعد ما وقف نبض غرفتك، خليك مكمّل معاهم عادي.', 'warning');
+                renderGameUI();
+                return;
+            }
+            // رسالة استلام القيادة بتظهر بعد ما الغرفة نفسها تأكدها
+            if (window.__pendingHostToast) {
+                const hostMsg = window.__pendingHostToast;
+                window.__pendingHostToast = null;
+                hostTransitionToast(hostMsg, 'success');
                 renderGameUI();
             }
 
             if (!isHost()) {
                 // لو غاب منشئ الغرفة، أول لاعب حاضر يتولى القيادة بدل ما تتجمد الغرفة
-                if (gameState.mode !== 'online' || !gameState.roomCode) return;
-                if (!activePhases.includes(gameState.phase)) return;
+                if (gameState.mode !== 'online' || !gameState.roomCode) { staleStreak = 0; return; }
+                if (!activePhases.includes(gameState.phase)) { staleStreak = 0; return; }
                 const me = (gameState.players || []).find(p => p.id === myDevicePlayerId);
-                if (!me) return;
+                if (!me) { staleStreak = 0; return; }
+                // محاولة لسه مستنية تأكيد؟ ما نعملش محاولة تانية وراها
+                if (hostClaim && now - hostClaim.at < 8000) return;
+                // بعد التسليم أو الاستلام بنستنى شوية قبل أي محاولة جديدة
+                if (now - lastYieldAt < 10000) { staleStreak = 0; return; }
+                if (now - lastTakeoverAt < 15000) { staleStreak = 0; return; }
                 const hostGone = !(gameState.players || []).some(p => p.id === gameState.hostId);
                 const firstPresent = (gameState.players || []).filter(p => p.id !== gameState.hostId && (p.missed || 0) < 2)[0];
                 const stalled = gameState.phase === 'card'
@@ -2644,17 +2721,23 @@
                     : (gameState.choiceDeadline && now - clockSkew > gameState.choiceDeadline + 25000);
                 // نبض المنشئ: لو وقف دقيقتين، أول لاعب حاضر بياخد المنشئية
                 const beat = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
-                const beatStale = beat > 0 && (now - beat) > 120000;
-                if ((hostGone || stalled || beatStale) && firstPresent && firstPresent.id === myDevicePlayerId) {
-                    gameState.hostId = myDevicePlayerId;
-                    gameState.hostEpoch = safeNum(gameState.hostEpoch, 0, 1000000, 0) + 1;
-                    gameState.hostBeatAt = now;
-                    await persistState(true);
-                    showToast(beatStale && !hostGone
-                        ? 'منشئ الغرفة اختفى من دقيقتين، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.'
-                        : 'انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.', 'warning');
-                    renderGameUI();
-                }
+                const beatAge = beat > 0 ? (now - beat) : Infinity;
+                const beatStale = beatAge > 120000;
+                // «الغرفة واقفة» مش سبب كفاية لو المنشئ لسه بيبعت نبضه
+                const hostQuiet = beatAge > 20000;
+                const claimable = (hostGone || beatStale || (stalled && hostQuiet))
+                    && firstPresent && firstPresent.id === myDevicePlayerId;
+                if (!claimable) { staleStreak = 0; return; }
+                // لازم الحالة تفضل ثانيتين ورا بعض قبل ما نطالب بالقيادة
+                staleStreak++;
+                if (staleStreak < 2) return;
+                gameState.hostId = myDevicePlayerId;
+                gameState.hostEpoch = safeNum(gameState.hostEpoch, 0, 1000000, 0) + 1;
+                gameState.hostBeatAt = now;
+                hostClaim = { epoch: gameState.hostEpoch, at: now, reason: (beatStale && !hostGone) ? 'stale' : 'gone' };
+                staleStreak = 0;
+                await persistState(true);
+                renderGameUI();
                 return;
             }
 
@@ -3108,8 +3191,18 @@
             return 'home';
         }
 
+        let lastToastMsg = '';
+        let lastToastAt = 0;
         window.showToast = (message, type = 'info') => {
             const container = document.getElementById('toast-container');
+            if (!container) return;
+            const nowTs = Date.now();
+            // نفس الرسالة ورا بعضها في ثواني = رسالة واحدة
+            if (message === lastToastMsg && nowTs - lastToastAt < 4000) return;
+            lastToastMsg = message;
+            lastToastAt = nowTs;
+            // ما نكدّسش أكتر من ٣ رسايل على الشاشة
+            while (container.children.length >= 3) container.removeChild(container.firstElementChild);
             const toast = document.createElement('div');
             const colors = {
                 info: 'bg-slate-800/95 border-indigo-500/50 text-white',
@@ -3127,6 +3220,21 @@
             }, 3000);
         };
 
+        // رسائل انتقال القيادة: لو اتنين ورا بعض في وقت قصير، بنطلع رسالة واحدة بدل ما يتكدسوا
+        let lastHostMsgAt = 0;
+        function hostTransitionToast(message, type) {
+            const now = Date.now();
+            const close = (now - lastHostMsgAt) < 20000;
+            lastHostMsgAt = now;
+            if (close) {
+                const container = document.getElementById('toast-container');
+                if (container) container.innerHTML = '';
+                window.showToast('القيادة اتغيّرت بين الأجهزة أكتر من مرة، خليك مكمّل اللعب عادي.', 'info');
+                return;
+            }
+            window.showToast(message, type);
+        }
+
         window.openModal = (titleHtml, bodyHtml, footerHtml = '') => {
             document.getElementById('modal-title').innerHTML = titleHtml;
             document.getElementById('modal-body').innerHTML = bodyHtml;
@@ -3136,7 +3244,42 @@
             modal.classList.add('flex');
         };
 
+        // فتح لوحة الإنشاء/الانضمام كـ modal بدل ما تكون تحت الأزرار في الصفحة
+        window.openPanelModal = (panelId, titleHtml) => {
+            const panel = document.getElementById(panelId);
+            if (!panel) return;
+            const backBtn = '<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">رجوع للعبة</button>';
+            window.openModal(titleHtml, '<div id="panel-slot" class="space-y-3"></div>', backBtn);
+            const slot = document.getElementById('panel-slot');
+            if (slot) {
+                slot.appendChild(panel);
+                panel.classList.remove('hidden');
+                const head = panel.firstElementChild;
+                if (head && head.querySelector('button')) head.classList.add('panel-head-hidden');
+            }
+        };
+
+        window.createFromModal = async () => {
+            await window.createCustomOnlineRoom();
+            if (gameState.roomCode) window.closeModal();
+        };
+
+        window.joinFromModal = async () => {
+            await window.joinOnlineRoom();
+            if (gameState.roomCode) window.closeModal();
+        };
+
         window.closeModal = () => {
+            const slot = document.getElementById('panel-slot');
+            if (slot) {
+                Array.from(slot.children).forEach(el => {
+                    const stash = document.getElementById('panel-stash');
+                    if (stash) stash.appendChild(el);
+                    el.classList.add('hidden');
+                    const head = el.firstElementChild;
+                    if (head) head.classList.remove('panel-head-hidden');
+                });
+            }
             const modal = document.getElementById('custom-modal');
             modal.classList.add('hidden');
             modal.classList.remove('flex');
@@ -3231,11 +3374,12 @@
 
         window.initOnlineCreate = () => {
             playPopSound();
-            document.getElementById('join-room-panel').classList.add('hidden');
-            const panel = document.getElementById('create-room-panel');
-            panel.classList.remove('hidden');
-            if (myDevicePlayerName) document.getElementById('create-host-name').value = myDevicePlayerName;
-            document.getElementById('create-host-name').focus();
+            window.openPanelModal('create-room-panel', '<i class="fas fa-plus-circle text-indigo-300"></i> غرفة جديدة');
+            if (myDevicePlayerName && !document.getElementById('create-host-name').value) {
+                document.getElementById('create-host-name').value = myDevicePlayerName;
+            }
+            const hostField = document.getElementById('create-host-name');
+            if (hostField) hostField.focus();
         };
 
         window.createCustomOnlineRoom = guard('createCustomOnlineRoom', async () => {
@@ -3350,11 +3494,17 @@
 
         window.openJoinRoomBox = () => {
             playPopSound();
-            document.getElementById('create-room-panel').classList.add('hidden');
-            const panel = document.getElementById('join-room-panel');
-            panel.classList.remove('hidden');
-            if (myDevicePlayerName) document.getElementById('join-player-name').value = myDevicePlayerName;
-            document.getElementById('join-player-name').focus();
+            const codeEl = document.getElementById('join-room-code');
+            const code = ((codeEl && codeEl.value) || '').trim().toUpperCase();
+            const title = code
+                ? '<i class="fas fa-key text-pink-400"></i> دخول غرفة <span class="mono text-indigo-300">' + code + '</span>'
+                : '<i class="fas fa-key text-pink-400"></i> دخول غرفة';
+            window.openPanelModal('join-room-panel', title);
+            const nameField = document.getElementById('join-player-name');
+            if (nameField) {
+                if (myDevicePlayerName && !nameField.value) nameField.value = myDevicePlayerName;
+                nameField.focus();
+            }
         };
 
         window.joinOnlineRoom = guard('joinOnlineRoom', async () => {
@@ -3463,6 +3613,11 @@
                     playerObj = awaySeat;
                 }
             }
+            gameState.leftIds = [];
+            lastRemotePlayers = (gameState.players || []).map(pp => ({ ...pp }));
+            lastRemoteLeftIds = Array.isArray(existingRoom.leftIds)
+                ? existingRoom.leftIds.filter(x => typeof x === 'string').slice(0, 12)
+                : [];
             if (playerObj) {
                 myDevicePlayerId = playerObj.id;
                 playerObj.missed = 0;
@@ -3978,6 +4133,47 @@
                 document.getElementById('handoff-player-name').innerText = handoffName;
                 document.getElementById('handoff-btn-name').innerText = handoffName;
             }
+            announceTurn();
+        }
+
+        // تنبيه الدور: شريط واضح فوق الشاشة + رسالة مرة واحدة لما الدور يتغيّر
+        let lastTurnKey = '';
+        function announceTurn() {
+            const banner = document.getElementById('turn-banner');
+            const cur = (gameState.players || []).find(p => p.id === gameState.currentPlayerId);
+            const phase = gameState.phase;
+            const relevant = ['choice', 'team_author', 'card'].includes(phase) && !!cur;
+            if (!banner) return;
+            if (!relevant) {
+                banner.classList.add('hidden');
+                lastTurnKey = '';
+                return;
+            }
+            const mine = cur.id === myDevicePlayerId;
+            const author = (gameState.players || []).find(p => p.id === gameState.teamAuthorId);
+            let text = '';
+            if (phase === 'choice') {
+                text = mine
+                    ? 'دورك الآن — اختار نوع البطاقة: سؤال، تحدي، أو من الفريق'
+                    : `دور ${cur.name} — بيختار نوع البطاقة`;
+            } else if (phase === 'team_author') {
+                text = author
+                    ? `دور ${author.name} — بيكتب سؤال أو تحدي لـ ${cur.name}`
+                    : `جاري اختيار مين هيكتب السؤال لـ ${cur.name}`;
+            } else {
+                text = mine ? 'دورك الآن — جاوب قبل ما الوقت يخلص' : `دور ${cur.name} — بيجاوب دلوقتي`;
+            }
+            banner.innerText = text;
+            banner.className = 'text-center text-sm font-extrabold rounded-2xl px-4 py-3 border ' +
+                (mine ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/70 border-slate-700 text-slate-200');
+            banner.classList.remove('hidden');
+
+            const key = phase + '|' + cur.id + '|' + (gameState.level || 1) + '|' + (gameState.roundInLevel || 1) + '|' + (gameState.teamAuthorId || '');
+            if (key === lastTurnKey) return;
+            lastTurnKey = key;
+            if (gameState.mode === 'online' && phase === 'choice') {
+                window.showToast(mine ? 'دورك! اختار نوع البطاقة' : `دور ${cur.name}`, 'info');
+            }
         }
 
         function drawWheel() {
@@ -4141,6 +4337,7 @@
             playPopSound();
 
             gameState.phase = 'team_author';
+            gameState.choiceDeadline = null;
             gameState.teamAuthorId = null;
             gameState.teamAuthorName = null;
             await persistState(true);
