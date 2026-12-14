@@ -76,11 +76,12 @@
                 </div>
             </div>
 
-            <div class="grid grid-cols-4 gap-1.5">
+            <div class="grid grid-cols-3 gap-1.5">
                 <button data-tab="rooms" onclick="switchTab('rooms')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">الغرف</button>
                 <button data-tab="cards" onclick="switchTab('cards')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">بطاقات اللاعبين</button>
                 <button data-tab="bank" onclick="switchTab('bank')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">البنك</button>
                 <button data-tab="words" onclick="switchTab('words')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">كلمات ممنوعة</button>
+                <button data-tab="feedback" onclick="switchTab('feedback')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">تقييم البطاقات</button>
             </div>
 
             <div id="tab-rooms" class="space-y-2">
@@ -91,6 +92,18 @@
             <div id="tab-cards" class="space-y-2 hidden">
                 <p class="text-[11px] text-slate-400 px-1">كل البطاقات اللي اتضافت من اللاعبين في كل الغرف. المسح بيشيلها من الغرفة بس، مش من جهاز اللي كتبها.</p>
                 <div id="cards-list" class="space-y-2"></div>
+            </div>
+
+            <div id="tab-feedback" class="space-y-3 hidden">
+                <div class="card rounded-2xl p-3.5 space-y-2">
+                    <p class="text-[11px] text-slate-400 leading-relaxed">تقييم اختياري من اللاعبين بعد ما تخلص البطاقة: «بطاقة حلوة» أو «فيها مشكلة». المستند فيه العدّادين بس، من غير أسماء ولا إجابات ولا نص؛ النص والنوع والقسم بيتقروا من البنك هنا. بطاقات الغرف اللي بيكتبها اللاعبين مش بتتقيّم ومش بتوصل هنا. الترتيب للعرض بس ومش بيغيّر سحب البطاقات.</p>
+                    <p id="feedback-summary" class="text-[11px] font-black text-indigo-300">…</p>
+                    <div class="flex gap-1.5">
+                        <input id="feedback-search" oninput="onFeedbackSearch(this.value)" placeholder="دوّر في البطاقات المتقيّمة" class="flex-1 min-w-0 bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-[12px] outline-none focus:border-indigo-400">
+                        <button id="feedback-only-bad" onclick="toggleFeedbackOnlyBad()" class="chip px-2.5 py-2 rounded-xl text-[11px] font-bold border border-[#2A3550] shrink-0">فيها مشاكل بس</button>
+                    </div>
+                </div>
+                <div id="feedback-list" class="space-y-2"></div>
             </div>
 
             <div id="tab-bank" class="space-y-3 hidden">
@@ -186,6 +199,7 @@
         };
         const ROOMS_COLLECTION = ['artifacts', APP_ID, 'public', 'data', 'rooms'];
         const CONFIG_DOC = ['artifacts', APP_ID, 'public', 'data', 'config', 'moderation'];
+        const FEEDBACK_COLLECTION = ['artifacts', APP_ID, 'public', 'data', 'card_feedback'];
 
         const PHASE_LABELS = {
             lobby: 'في اللوبي',
@@ -203,6 +217,9 @@
         let bannedWords = [];
         let currentUid = '';
         let loading = false;
+        let feedback = [];
+        let feedbackError = '';
+        let feedbackFilter = { q: '', onlyBad: false };
 
         // البنك الأساسي (نسخة من بطاقات اللعبة) للعرض والتعديل
         const BANK = (() => {
@@ -305,7 +322,7 @@
         // التبويبات
         // ==========================================
         window.switchTab = (tab) => {
-            ['rooms', 'cards', 'bank', 'words'].forEach(t => {
+            ['rooms', 'cards', 'bank', 'words', 'feedback'].forEach(t => {
                 const panel = document.getElementById('tab-' + t);
                 const btn = document.querySelector('.tab-btn[data-tab="' + t + '"]');
                 if (panel) panel.classList.toggle('hidden', t !== tab);
@@ -318,6 +335,7 @@
                 }
             });
             if (tab === 'bank') renderBank();
+            if (tab === 'feedback') renderFeedback();
         };
 
         // ==========================================
@@ -565,6 +583,7 @@
                 return;
             }
             renderBank();
+            renderFeedback();
             toast(idx >= 0 ? 'البطاقة رجعت للبنك' : 'البطاقة اتخفت', 'ok');
         };
 
@@ -735,12 +754,121 @@
             toast('اتضافت ' + items.length + ' بطاقة للبنك', 'ok');
         };
 
+        // ==========================================
+        // تقييم البطاقات (إجمالي لكل بطاقة، بدون أسماء أو إجابات)
+        // ==========================================
+        // المستند فيه العدّادين بس؛ نص البطاقة ونوعها وقسمها بيتقرأوا من البنك هنا،
+        // فلو الأدمن عدّل نص بطاقة، التقييم بيفضل شغال والتقرير بيوري النص المعدّل.
+        function feedbackTextOf(row) {
+            const edit = bankCfg.cardEdits[row.id];
+            const builtin = BUILTIN_BY_ID[row.id];
+            if (builtin) {
+                return {
+                    text: (edit && edit.text) ? edit.text : builtin.text,
+                    type: builtin.type,
+                    section: builtin.category || '',
+                    known: true
+                };
+            }
+            const extra = (bankCfg.extraCards || []).find(x => x && x.id === row.id);
+            if (extra) {
+                return {
+                    text: (edit && edit.text) ? edit.text : String(extra.text || ''),
+                    type: extra.type === 'challenge' ? 'challenge' : 'question',
+                    section: String(extra.category || ''),
+                    known: true
+                };
+            }
+            return { text: '', type: 'question', section: '', known: false };
+        }
+
+        function feedbackRows() {
+            const q = feedbackFilter.q.trim().toLowerCase();
+            const rows = feedback.map(row => {
+                const info = feedbackTextOf(row);
+                return { row, info, good: Number(row.good) || 0, bad: Number(row.bad) || 0 };
+            }).filter(r => (r.good + r.bad) > 0);
+            const filtered = rows.filter(r => {
+                if (feedbackFilter.onlyBad && !r.bad) return false;
+                if (!q) return true;
+                return String(r.info.text || '').toLowerCase().includes(q)
+                    || String(r.row.id || '').toLowerCase().includes(q);
+            });
+            filtered.sort((a, b) => (b.bad - a.bad) || (b.good - a.good) || String(a.row.id).localeCompare(String(b.row.id)));
+            return filtered;
+        }
+
+        function renderFeedback() {
+            const box = document.getElementById('feedback-list');
+            const summary = document.getElementById('feedback-summary');
+            if (!box) return;
+            const totalGood = feedback.reduce((n, r) => n + (Number(r.good) || 0), 0);
+            const totalBad = feedback.reduce((n, r) => n + (Number(r.bad) || 0), 0);
+            const rated = feedback.filter(r => ((Number(r.good) || 0) + (Number(r.bad) || 0)) > 0).length;
+            if (summary) {
+                summary.textContent = feedbackError
+                    ? 'تعذّر تحميل التقييمات'
+                    : 'بطاقات متقيّمة ' + rated + ' • 👍 ' + totalGood + ' • 👎 ' + totalBad;
+            }
+            if (feedbackError) {
+                const hint = feedbackError === 'permission-denied'
+                    ? 'القواعد الحالية مش بتسمح للأدمن يقرا مجموعة card_feedback. ضيف قاعدة القراءة الخاصة بالتقييمات (موجودة في تقرير التسليم) وبعدين اضغط تحديث.'
+                    : 'تعذّر تحميل التقييمات: ' + feedbackError;
+                box.innerHTML = '<p class="card rounded-2xl p-4 text-center text-[12px] text-amber-300 leading-relaxed">' + esc(hint) + '</p>';
+                return;
+            }
+            const rows = feedbackRows();
+            if (!rows.length) {
+                box.innerHTML = '<p class="card rounded-2xl p-5 text-center text-[12px] text-slate-400 leading-relaxed">'
+                    + (feedback.length ? 'مفيش تقييمات مطابقة للفلتر.' : 'مفيش تقييمات لسه. التقييم بيظهر بعد ما اللاعبين يقيّموا بطاقات في اللعب الأونلاين.')
+                    + '</p>';
+                return;
+            }
+            box.innerHTML = rows.map(({ row, info, good, bad }) => {
+                const hidden = bankCfg.hiddenIds.indexOf(row.id) >= 0;
+                const typeLabel = info.type === 'challenge' ? 'تحدي' : 'سؤال';
+                const typeColor = info.type === 'challenge' ? 'text-pink-300' : 'text-emerald-300';
+                const canHide = !!info.known;
+                return '<div class="card rounded-2xl p-3 space-y-2">' +
+                    '<p class="text-[13px] font-bold leading-relaxed break-words">' + esc(info.known ? (info.text || '(بدون نص)') : '(بطاقة مش موجودة في البنك)') + '</p>' +
+                    '<div class="flex flex-wrap gap-1.5 text-[10px]">' +
+                        (info.known ? '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] ' + typeColor + '">' + typeLabel + '</span>' : '') +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] mono">' + esc(row.id) + '</span>' +
+                        (info.known && info.section ? '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + esc(info.section) + '</span>' : '') +
+                        (good > 0 ? '<span class="chip rounded-lg px-2 py-1 border border-emerald-500/40 text-emerald-300">👍 ' + good + '</span>' : '') +
+                        (bad > 0 ? '<span class="chip rounded-lg px-2 py-1 border border-rose-500/40 text-rose-300">👎 ' + bad + '</span>' : '') +
+                        (!info.known ? '<span class="chip rounded-lg px-2 py-1 border border-indigo-500/40 text-indigo-300">مش في البنك</span>' : '') +
+                        (hidden ? '<span class="chip rounded-lg px-2 py-1 border border-rose-500/40 text-rose-300">مخفي</span>' : '') +
+                    '</div>' +
+                    (canHide ? '<button onclick="toggleHide(\'' + esc(row.id) + '\')" class="btn chip px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-[#2A3550]">' + (hidden ? 'إظهار في البنك' : 'إخفاء من البنك') + '</button>' : '') +
+                '</div>';
+            }).join('');
+        }
+
+        window.onFeedbackSearch = (value) => {
+            feedbackFilter.q = value || '';
+            renderFeedback();
+        };
+
+        window.toggleFeedbackOnlyBad = () => {
+            feedbackFilter.onlyBad = !feedbackFilter.onlyBad;
+            const btn = document.getElementById('feedback-only-bad');
+            if (btn) {
+                btn.classList.toggle('bg-rose-500', feedbackFilter.onlyBad);
+                btn.classList.toggle('text-slate-950', feedbackFilter.onlyBad);
+                btn.classList.toggle('border-rose-400', feedbackFilter.onlyBad);
+                btn.classList.toggle('chip', !feedbackFilter.onlyBad);
+            }
+            renderFeedback();
+        };
+
         function renderAll() {
             renderStats();
             renderRooms();
             renderCards();
             renderWords();
             renderBank();
+            renderFeedback();
         }
 
         // ==========================================
@@ -845,6 +973,15 @@
                     };
                 } catch (e) {
                     bannedWords = bannedWords || [];
+                }
+
+                feedback = [];
+                feedbackError = '';
+                try {
+                    const fbSnap = await getDocs(collection(firestore, ...FEEDBACK_COLLECTION));
+                    feedback = fbSnap.docs.map(d => Object.assign({ id: d.id }, d.data() || {}));
+                } catch (e) {
+                    feedbackError = (e && e.code) ? e.code : 'error';
                 }
 
                 renderAll();

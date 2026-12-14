@@ -100,6 +100,22 @@
         }
         .btn-press { transition: transform 0.12s ease, box-shadow 0.12s ease; }
         .btn-press:active { transform: scale(0.96); }
+
+        /* شاشة اللعب: اللي لازم صاحب الدور يعمله دلوقتي يبقى أول حاجة قدامه */
+        #screen-game { display: flex; flex-direction: column; gap: 1.25rem; }
+        #screen-game.hidden { display: none; }
+        #screen-game > * { order: 5; }
+        #screen-game > #turn-banner { order: 1; }
+        #screen-game > #phase-wheel,
+        #screen-game > #phase-handoff,
+        #screen-game > #phase-choice,
+        #screen-game > #phase-team-author,
+        #screen-game > #phase-card,
+        #screen-game > #phase-exhausted { order: 2; }
+        #screen-game > #spectator-banner { order: 3; }
+        #screen-game > #level-dashboard { order: 4; }
+        #screen-game > #question-scope-bar { order: 6; }
+        #screen-game > #ingame-invite-bar { order: 7; }
     </style>
 </head>
 <body class="min-h-screen flex flex-col justify-between">
@@ -302,12 +318,12 @@
                 </div>
                 <div id="create-cat-box" class="rounded-2xl bg-slate-900/70 border border-slate-700/80 p-3.5 space-y-2">
                     <div class="flex items-center justify-between gap-2">
-                        <span class="text-xs font-extrabold text-slate-200"><i class="fas fa-filter text-indigo-400 ml-1"></i> أقسام الأسئلة (اختياري)</span>
-                        <button type="button" id="create-cat-toggle" onclick="toggleCreateCatList()" class="text-[11px] font-extrabold text-indigo-300 px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700">تعديل</button>
+                        <span class="text-xs font-extrabold text-slate-200"><i class="fas fa-filter text-indigo-400 ml-1"></i> أقسام الأسئلة</span>
+                        <span class="text-[10px] font-bold text-slate-500">التحديات ما بتتأثر</span>
                     </div>
+                    <div id="create-cat-modes"></div>
                     <p id="create-cat-summary" class="text-[11px] text-slate-400 leading-relaxed">كل الأقسام</p>
                     <div id="create-cat-list" class="hidden"></div>
-                    <p class="text-[10px] text-slate-500 leading-relaxed">الافتراضي كل الأقسام. التحديات ما بتتأثر بالاختيار.</p>
                 </div>
                 <button onclick="createFromModal()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-extrabold shadow-lg shadow-indigo-600/30 btn-press">
                     إنشاء الغرفة والانتقال للاختيار <i class="fas fa-arrow-left mr-1"></i>
@@ -393,6 +409,7 @@
                         <p id="room-cat-summary" class="text-xs text-slate-400 leading-relaxed">كل الأقسام</p>
                     </div>
                 </div>
+                <div id="room-cat-modes" class="hidden"></div>
                 <div id="room-cat-list" class="hidden"></div>
                 <p id="room-cat-hint" class="text-[11px] text-slate-400"></p>
             </div>
@@ -511,7 +528,7 @@
         <!-- ========================================== -->
         <!-- SCREEN 3: GAMEPLAY                         -->
         <!-- ========================================== -->
-        <section id="screen-game" class="hidden space-y-5">
+        <section id="screen-game" class="hidden">
 
             <!-- Quick Invite Bar during Active Online Game -->
             <div id="ingame-invite-bar" class="hidden glass-card rounded-2xl px-4 py-2.5 border border-indigo-500/30 flex items-center justify-between gap-2 text-xs">
@@ -553,7 +570,7 @@
             </div>
 
             <!-- Level & Progress Dashboard -->
-            <div class="glass-card rounded-3xl p-4 border border-slate-700/60 space-y-3">
+            <div id="level-dashboard" class="glass-card rounded-3xl p-4 border border-slate-700/60 space-y-3">
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2.5">
                         <span id="level-badge" class="px-3 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
@@ -662,6 +679,13 @@
                             <p class="text-[11px] text-emerald-100 mt-1 leading-relaxed">عجلة تختار لاعباً من الفريق ليكتب لك سؤالاً أو تحدياً مباشراً!</p>
                         </div>
                     </button>
+                </div>
+
+                <!-- غير صاحب الدور: جملة واحدة بتقول شو عم يصير -->
+                <div id="choice-waiting-box" class="hidden p-5 rounded-3xl bg-slate-900/80 border border-slate-700 space-y-2">
+                    <i class="fas fa-hourglass-half text-amber-400 text-2xl animate-pulse"></i>
+                    <p id="choice-waiting-text" class="text-sm font-extrabold text-white">بانتظار صاحب الدور يختار نوع البطاقة...</p>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">هو اللي بيختار، وإنت بتشوف البطاقة أول ما تبدأ.</p>
                 </div>
             </div>
 
@@ -869,6 +893,21 @@
                             <p id="card-hint-text" class="text-xs sm:text-sm font-bold text-amber-100"></p>
                         </div>
                     </div>
+                    <!-- تقييم البطاقة (اختياري، مش بيوقف اللعب) -->
+                    <div id="card-rating-box" class="hidden p-3 rounded-2xl bg-slate-900/85 border border-slate-700 space-y-2 card-pop">
+                        <div class="flex items-center justify-between gap-2">
+                            <span class="text-[11px] font-bold text-slate-300"><i class="fas fa-star-half-stroke text-amber-400 ml-1"></i> رأيك في البطاقة دي؟</span>
+                            <span id="card-rating-note" class="text-[10px] font-bold text-slate-500">اختياري</span>
+                        </div>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" id="btn-rate-good" onclick="rateCurrentCard('good')" class="py-2.5 rounded-xl bg-emerald-600/20 hover:bg-emerald-600/35 border border-emerald-500/40 text-emerald-200 text-xs font-black btn-press disabled:opacity-40">
+                                👍 بطاقة حلوة
+                            </button>
+                            <button type="button" id="btn-rate-bad" onclick="rateCurrentCard('bad')" class="py-2.5 rounded-xl bg-rose-600/20 hover:bg-rose-600/35 border border-rose-500/40 text-rose-200 text-xs font-black btn-press disabled:opacity-40">
+                                👎 فيها مشكلة
+                            </button>
+                        </div>
+                    </div>
 
                     <!-- Lifelines Bar -->
                     <div id="lifelines-section" class="pt-3 border-t border-slate-800/90">
@@ -959,7 +998,7 @@
 
         let fb = null;
         // تُملأ بعد تحميل مكتبة Firestore، وكل استخدام لها محميّ بفحص isFirebaseReady
-        let doc = null, setDoc = null, getDoc = null, updateDoc = null, arrayUnion = null, onSnapshot = null;
+        let doc = null, setDoc = null, getDoc = null, updateDoc = null, arrayUnion = null, onSnapshot = null, increment = null, serverTimestamp = null;
         async function loadFirebaseLibs() {
             if (fb) return fb;
             const [appMod, authMod, fsMod] = await Promise.all([
@@ -968,7 +1007,7 @@
                 import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
             ]);
             fb = { ...appMod, ...authMod, ...fsMod };
-            ({ doc, setDoc, getDoc, updateDoc, arrayUnion, onSnapshot } = fb);
+            ({ doc, setDoc, getDoc, updateDoc, arrayUnion, onSnapshot, increment, serverTimestamp } = fb);
             return fb;
         }
 
@@ -3399,12 +3438,17 @@
             return questionPoolForFilter().length;
         }
 
+        // وضع اختيار الأقسام: «كل الأقسام» بضغطة واحدة، أو «اختار أقسام» بقائمة فاضية
+        // تختار منها اللي عايزه — مش محتاج تشيل العلامة عن تسعة أقسام.
+        let pendingQuestionMode = 'all';   // وضع شاشة إنشاء الغرفة
+        let roomSectionDraft = null;       // Set أثناء ما المنشئ بيختار في اللوبي (ممكن تكون فاضية)
+
         // نفس قائمة الاختيار بتتستخدم في إنشاء الغرفة، اللوبي، ونافذة التعديل
         function categoryListHtml(selected, scope) {
             const counts = questionCountBySection();
-            const on = new Set(Array.isArray(selected) && selected.length ? selected : QUESTION_SECTIONS);
+            const on = new Set(Array.isArray(selected) ? selected : []);
             return QUESTION_SECTIONS.map(name =>
-                '<label class="flex items-center justify-between gap-2 px-2.5 py-1.5 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-indigo-500/60">'
+                '<label class="flex items-center justify-between gap-2 px-2.5 py-2 rounded-xl bg-slate-950/70 border border-slate-800 cursor-pointer hover:border-indigo-500/60">'
                 + '<span class="flex items-center gap-2 min-w-0">'
                 + '<input type="checkbox" class="w-4 h-4 accent-indigo-500 shrink-0" data-cat="' + name + '" data-scope="' + scope + '"'
                 + (on.has(name) ? ' checked' : '')
@@ -3416,29 +3460,119 @@
             ).join('');
         }
 
-        window.toggleCreateCatList = () => {
-            const list = document.getElementById('create-cat-list');
-            const btn = document.getElementById('create-cat-toggle');
-            if (!list) return;
-            const willOpen = list.classList.contains('hidden');
-            list.classList.toggle('hidden', !willOpen);
-            if (btn) btn.innerText = willOpen ? 'تم' : 'تعديل';
-            if (willOpen) renderCreateCategoryPicker();
-        };
+        function sectionModeBarHtml(scope, mode) {
+            const one = (m, label, icon) => {
+                const active = m === mode;
+                return '<button type="button" data-mode="' + m + '" onclick="setSectionMode(\'' + m + '\',\'' + scope + '\')"'
+                    + ' class="py-2.5 px-2 rounded-xl text-[11px] font-black transition-all btn-press '
+                    + (active ? 'bg-indigo-600 text-white shadow' : 'bg-slate-900/80 text-slate-300 border border-slate-700') + '">'
+                    + '<i class="fas ' + icon + ' ml-1"></i>' + label + '</button>';
+            };
+            return '<div class="grid grid-cols-2 gap-1.5 p-1 rounded-2xl bg-slate-950/70 border border-slate-800">'
+                + one('all', 'كل الأقسام', 'fa-layer-group')
+                + one('custom', 'اختار أقسام', 'fa-list-check')
+                + '</div>';
+        }
+
+        function pendingSectionsList() {
+            return pendingQuestionMode === 'custom' ? pendingQuestionCategories.slice() : QUESTION_SECTIONS.slice();
+        }
+
+        function pendingScopeSummaryText() {
+            const counts = questionCountBySection();
+            const sel = pendingSectionsList();
+            const total = sel.reduce((n, s) => n + (counts[s] || 0), 0);
+            if (pendingQuestionMode !== 'custom') return 'كل الأقسام • ' + total + ' سؤال متاح';
+            if (!sel.length) return 'اختار قسم واحد على الأقل من القائمة تحت';
+            return sectionsCountLabel(sel.length) + ' • ' + total + ' سؤال متاح';
+        }
+
+        function roomMode() {
+            if (roomSectionDraft) return 'custom';
+            return questionFilterIsActive() ? 'custom' : 'all';
+        }
+
+        function roomSectionsList() {
+            if (roomSectionDraft) return QUESTION_SECTIONS.filter(s => roomSectionDraft.has(s));
+            return selectedQuestionSections();
+        }
+
+        function roomScopeCount() {
+            const all = (BUILTIN_QUESTIONS || []).concat(gameState.customQuestions || []);
+            if (roomMode() !== 'custom') return all.length;
+            const sel = roomSectionsList();
+            return all.filter(c => c && sel.includes(sectionOfCard(c))).length;
+        }
+
+        function sectionsShortLabel(list) {
+            if (!list.length) return '—';
+            return list.length <= 2 ? list.join(' + ') : list.length + ' أقسام';
+        }
+
+        function roomScopeSummaryText() {
+            if (roomSectionDraft && !roomSectionDraft.size) {
+                return 'لسه مفيش أقسام محددة — الغرفة على كل الأقسام لحد ما تختار';
+            }
+            if (roomMode() !== 'custom') return 'كل الأقسام • ' + roomScopeCount() + ' سؤال متاح';
+            return 'الأسئلة من: ' + sectionsShortLabel(roomSectionsList()) + ' • ' + roomScopeCount() + ' سؤال متاح';
+        }
+
+        function refreshModeBars() {
+            const paint = (sel, mode) => {
+                const box = document.querySelector(sel);
+                if (!box) return;
+                Array.from(box.querySelectorAll('[data-mode]')).forEach(b => {
+                    const active = b.dataset.mode === mode;
+                    b.className = 'py-2.5 px-2 rounded-xl text-[11px] font-black transition-all btn-press '
+                        + (active ? 'bg-indigo-600 text-white shadow' : 'bg-slate-900/80 text-slate-300 border border-slate-700');
+                });
+            };
+            paint('#create-cat-modes', pendingQuestionMode);
+            paint('#room-cat-modes', roomMode());
+            paint('#modal-cat-modes', roomMode());
+        }
+
+        function setSectionMode(mode, scope) {
+            if (scope === 'pending') {
+                pendingQuestionMode = mode === 'custom' ? 'custom' : 'all';
+                if (pendingQuestionMode === 'all') pendingQuestionCategories = [];
+                renderCreateCategoryPicker();
+                return;
+            }
+            if (gameState.mode === 'online' && !isHost()) {
+                showToast('منشئ الغرفة فقط يختار أقسام الأسئلة', 'warning');
+                return;
+            }
+            if (mode === 'all') {
+                roomSectionDraft = null;
+                gameState.questionCategories = [];
+                applyQuestionScopeChange();
+                return;
+            }
+            roomSectionDraft = new Set(questionFilterIsActive() ? selectedQuestionSections() : []);
+            renderRoomCategoryCard();
+            fillModalCategoryList();
+            updateScopeSummaries();
+        }
+        window.setSectionMode = setSectionMode;
 
         function renderCreateCategoryPicker() {
             const list = document.getElementById('create-cat-list');
             const summary = document.getElementById('create-cat-summary');
-            if (!list) return;
-            const sel = pendingQuestionCategories.length ? pendingQuestionCategories : QUESTION_SECTIONS;
-            list.innerHTML = '<div class="space-y-1.5 max-h-52 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_86%,transparent)]">' + categoryListHtml(sel, 'pending') + '</div>';
+            const modes = document.getElementById('create-cat-modes');
+            const custom = pendingQuestionMode === 'custom';
+            if (modes) modes.innerHTML = sectionModeBarHtml('pending', pendingQuestionMode);
             if (summary) {
-                const counts = questionCountBySection();
-                const total = sel.reduce((n, s) => n + (counts[s] || 0), 0);
-                summary.innerText = pendingQuestionCategories.length
-                    ? sectionsCountLabel(pendingQuestionCategories.length) + ' • ' + total + ' سؤال متاح'
-                    : 'كل الأقسام • ' + total + ' سؤال متاح';
+                summary.innerText = pendingScopeSummaryText();
+                summary.className = (custom && !pendingQuestionCategories.length)
+                    ? 'text-[11px] font-bold text-amber-300 leading-relaxed'
+                    : 'text-[11px] text-slate-400 leading-relaxed';
             }
+            if (!list) return;
+            list.classList.toggle('hidden', !custom);
+            list.innerHTML = custom
+                ? '<div class="space-y-1.5 max-h-56 overflow-y-auto">' + categoryListHtml(pendingQuestionCategories, 'pending') + '</div>'
+                : '';
         }
 
         function renderRoomCategoryCard() {
@@ -3448,24 +3582,29 @@
             card.classList.toggle('hidden', !online);
             if (!online) return;
             const hostView = isHost();
+            const mode = roomMode();
+            const modesEl = document.getElementById('room-cat-modes');
             const listEl = document.getElementById('room-cat-list');
             const summary = document.getElementById('room-cat-summary');
             const hint = document.getElementById('room-cat-hint');
-            if (summary) {
-                summary.innerText = questionFilterIsActive()
-                    ? 'الأسئلة من: ' + questionScopeLabel() + ' • ' + questionScopeCount() + ' سؤال متاح'
-                    : 'كل الأقسام • ' + questionScopeCount() + ' سؤال متاح';
+            if (modesEl) {
+                modesEl.classList.toggle('hidden', !hostView);
+                modesEl.innerHTML = hostView ? sectionModeBarHtml('room', mode) : '';
             }
+            if (summary) summary.innerText = roomScopeSummaryText();
             if (listEl) {
-                listEl.classList.toggle('hidden', !hostView);
-                listEl.innerHTML = hostView
-                    ? '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto [mask-image:linear-gradient(to_bottom,black_86%,transparent)]">'
-                        + categoryListHtml(selectedQuestionSections(), 'room') + '</div>'
+                const showList = hostView && mode === 'custom';
+                listEl.classList.toggle('hidden', !showList);
+                listEl.innerHTML = showList
+                    ? '<div class="grid grid-cols-1 sm:grid-cols-2 gap-1.5 max-h-64 overflow-y-auto">'
+                        + categoryListHtml(roomSectionsList(), 'room') + '</div>'
                     : '';
             }
             if (hint) {
                 hint.innerText = hostView
-                    ? 'التحديات ما بتتأثر بالاختيار'
+                    ? (mode === 'custom'
+                        ? 'اختار قسم أو أكتر. التحديات ما بتتأثر بالاختيار'
+                        : 'التحديات ما بتتأثر بالاختيار')
                     : 'منشئ الغرفة هو اللي يختار الأقسام';
             }
         }
@@ -3473,31 +3612,27 @@
         // تحديث النصوص والأعداد بس، من غير ما نعيد بناء مربعات الاختيار اللي المستخدم بيدوس عليها
         function updateScopeSummaries() {
             const summary = document.getElementById('create-cat-summary');
-            if (summary) {
-                const counts = questionCountBySection();
-                const sel = pendingQuestionCategories.length ? pendingQuestionCategories : QUESTION_SECTIONS;
-                const total = sel.reduce((n, s) => n + (counts[s] || 0), 0);
-                summary.innerText = pendingQuestionCategories.length
-                    ? sectionsCountLabel(pendingQuestionCategories.length) + ' • ' + total + ' سؤال متاح'
-                    : 'كل الأقسام • ' + total + ' سؤال متاح';
-            }
+            if (summary) summary.innerText = pendingScopeSummaryText();
             const roomSummary = document.getElementById('room-cat-summary');
-            if (roomSummary) {
-                roomSummary.innerText = questionFilterIsActive()
-                    ? 'الأسئلة من: ' + questionScopeLabel() + ' • ' + questionScopeCount() + ' سؤال متاح'
-                    : 'كل الأقسام • ' + questionScopeCount() + ' سؤال متاح';
-            }
+            if (roomSummary) roomSummary.innerText = roomScopeSummaryText();
             const cnt = document.getElementById('modal-scope-count');
-            if (cnt) cnt.innerText = questionScopeCount() + ' سؤال متاح';
+            if (cnt) cnt.innerText = roomScopeCount() + ' سؤال متاح';
+            refreshModeBars();
             updateHeaderBadges();
         }
 
         function fillModalCategoryList() {
             const modal = document.getElementById('custom-modal');
+            if (!modal || modal.classList.contains('hidden')) return;
+            const mode = roomMode();
+            const modes = document.getElementById('modal-cat-modes');
             const modalList = document.getElementById('modal-cat-list');
-            if (modalList && modal && !modal.classList.contains('hidden')) {
-                modalList.innerHTML = '<div class="space-y-1.5 max-h-[55vh] overflow-y-auto [mask-image:linear-gradient(to_bottom,black_86%,transparent)]">'
-                    + categoryListHtml(selectedQuestionSections(), 'room') + '</div>';
+            if (modes) modes.innerHTML = sectionModeBarHtml('room', mode);
+            if (modalList) {
+                modalList.classList.toggle('hidden', mode !== 'custom');
+                modalList.innerHTML = mode === 'custom'
+                    ? '<div class="space-y-1.5 max-h-[55vh] overflow-y-auto">' + categoryListHtml(roomSectionsList(), 'room') + '</div>'
+                    : '<p class="text-[11px] text-slate-400 leading-relaxed">الغرفة بتسحب من كل الأقسام. اضغط «اختار أقسام» عشان تحدّد قسم أو أكتر.</p>';
             }
         }
 
@@ -3523,15 +3658,18 @@
         function setQuestionCategory(name, checked, scope) {
             if (!QUESTION_SECTIONS.includes(name)) return;
             if (scope === 'pending') {
-                const cur = new Set(pendingQuestionCategories.length ? pendingQuestionCategories : QUESTION_SECTIONS);
+                pendingQuestionMode = 'custom';
+                const cur = new Set(pendingQuestionCategories);
                 if (checked) cur.add(name); else cur.delete(name);
-                if (!cur.size) {
-                    showToast('لازم تختار قسم واحد على الأقل. اضغط «كل الأقسام» لو عايز ترجّعهم كلهم.', 'warning');
-                    restoreScopeSurface('pending');
-                    return;
+                pendingQuestionCategories = QUESTION_SECTIONS.filter(s => cur.has(s));
+                refreshModeBars();
+                const summary = document.getElementById('create-cat-summary');
+                if (summary) {
+                    summary.innerText = pendingScopeSummaryText();
+                    summary.className = pendingQuestionCategories.length
+                        ? 'text-[11px] text-slate-400 leading-relaxed'
+                        : 'text-[11px] font-bold text-amber-300 leading-relaxed';
                 }
-                pendingQuestionCategories = normalizeSections(Array.from(cur));
-                updateScopeSummaries();
                 return;
             }
             if (gameState.mode === 'online' && !isHost()) {
@@ -3539,13 +3677,14 @@
                 restoreScopeSurface('room');
                 return;
             }
-            const cur = new Set(selectedQuestionSections());
+            const cur = new Set(roomSectionDraft ? roomSectionDraft : (questionFilterIsActive() ? selectedQuestionSections() : []));
             if (checked) cur.add(name); else cur.delete(name);
             if (!cur.size) {
                 showToast('لازم يفضل قسم واحد على الأقل. اضغط «كل الأقسام» لو عايز ترجّعهم كلهم.', 'warning');
                 restoreScopeSurface('room');
                 return;
             }
+            roomSectionDraft = cur;
             gameState.questionCategories = normalizeSections(Array.from(cur));
             applyQuestionScopeChange();
         }
@@ -3573,6 +3712,7 @@
 
         window.selectAllQuestionSections = () => {
             if (gameState.mode === 'online' && !isHost()) return;
+            roomSectionDraft = null;
             gameState.questionCategories = [];
             applyQuestionScopeChange();
         };
@@ -3582,11 +3722,11 @@
                 showToast('منشئ الغرفة فقط يعدّل أقسام الأسئلة', 'warning');
                 return;
             }
-            const body = '<p class="text-[11px] text-slate-400 mb-2 leading-relaxed">اختار قسم أو أكتر لأسئلة الغرفة. التحديات و«من الفريق» ما بيتأثروش.</p>'
+            const body = '<p class="text-[11px] text-slate-400 mb-2 leading-relaxed">«كل الأقسام» زي ما هي، أو «اختار أقسام» وتختار اللي عايزه. التحديات و«من الفريق» ما بيتأثروش.</p>'
+                + '<div id="modal-cat-modes" class="mb-2"></div>'
                 + '<div id="modal-cat-list"></div>'
                 + '<p id="modal-scope-count" class="mt-2 text-[11px] font-black text-indigo-200"></p>';
-            const footer = '<button onclick="selectAllQuestionSections()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-200 text-xs font-bold">كل الأقسام</button>'
-                + '<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">تم</button>';
+            const footer = '<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">تم</button>';
             window.openModal('<i class="fas fa-filter text-indigo-400"></i> أقسام أسئلة الغرفة', body, footer);
             refreshScopeSurfaces();
         };
@@ -4417,7 +4557,7 @@
                 }
                 return;
             }
-            if (gameState.phase === 'card' && gameState.answerRevealed && gameState.resultAt && now - gameState.resultAt > 2600) {
+            if (gameState.phase === 'card' && gameState.answerRevealed && gameState.resultAt && now - gameState.resultAt > RESULT_HOLD_MS) {
                 advanceTurnAutomatically();
             }
         }
@@ -4563,7 +4703,7 @@
             }
             if (gameState.phase !== 'card') return;
             if (gameState.answerRevealed) {
-                if (gameState.resultAt && now - gameState.resultAt > 2600) await advanceTurnAutomatically();
+                if (gameState.resultAt && now - gameState.resultAt > RESULT_HOLD_MS) await advanceTurnAutomatically();
                 return;
             }
             if (gameState.pendingVerdict && !gameState.answerRevealed) {
@@ -5225,6 +5365,8 @@
             if (myDevicePlayerName && !document.getElementById('create-host-name').value) {
                 document.getElementById('create-host-name').value = myDevicePlayerName;
             }
+            pendingQuestionMode = 'all';
+            pendingQuestionCategories = [];
             renderCreateCategoryPicker();
             const hostField = document.getElementById('create-host-name');
             if (hostField) hostField.focus();
@@ -5240,6 +5382,10 @@
             }
             if (rawCode.length < 3) {
                 showToast('يرجى كتابة كود غرفة من 3 حروف أو أرقام على الأقل!', 'error');
+                return;
+            }
+            if (pendingQuestionMode === 'custom' && !pendingQuestionCategories.length) {
+                showToast('اختار قسم واحد على الأقل لأسئلة الغرفة، أو اضغط «كل الأقسام».', 'warning');
                 return;
             }
             if (createRoomBusy) return;
@@ -5976,9 +6122,18 @@
                 document.getElementById('btn-pick-challenge').disabled = !myTurn || busy;
                 document.getElementById('btn-pick-team').disabled = !myTurn || busy || !hasTeammates;
 
+                // صاحب الدور يشوف الاختيارات، والباقي بيشوفوا جملة واحدة بس
+                document.getElementById('choice-buttons-container').classList.toggle('hidden', !myTurn);
+                const waitBox = document.getElementById('choice-waiting-box');
+                if (waitBox) {
+                    waitBox.classList.toggle('hidden', myTurn);
+                    const waitText = document.getElementById('choice-waiting-text');
+                    if (waitText && !myTurn) waitText.innerText = 'بانتظار ' + (activePlayer ? activePlayer.name : 'اللاعب') + ' يختار نوع البطاقة...';
+                }
+
                 document.getElementById('choice-instruction-text').innerText = myTurn
                     ? 'دورك الآن! اختر أحد الخيارات الثلاثة (٣٥ ثانية للسؤال، و٩٠ للتحدي المكتوب):'
-                    : `بانتظار أن يختار (${activePlayer?.name || 'اللاعب'}) نوع البطاقة...`;
+                    : `الدور على (${activePlayer?.name || 'اللاعب'}) — هيختار سؤال أو تحدي، والباقي بيتفرج.`;
             } else if (gameState.phase === 'team_author') {
                 stopCardTimer();
                 document.getElementById('phase-team-author').classList.remove('hidden');
@@ -6018,20 +6173,24 @@
             const mine = cur.id === myDevicePlayerId;
             const author = (gameState.players || []).find(p => p.id === gameState.teamAuthorId);
             let text = '';
+            let icon = 'fa-circle-info';
             if (phase === 'choice') {
+                icon = mine ? 'fa-hand-pointer' : 'fa-hourglass-half';
                 text = mine
                     ? 'دورك الآن — اختار نوع البطاقة: سؤال، تحدي، أو من الفريق'
-                    : `دور ${cur.name} — بيختار نوع البطاقة`;
+                    : `${cur.name} بيختار نوع البطاقة`;
             } else if (phase === 'team_author') {
+                icon = 'fa-pen-nib';
                 text = author
-                    ? `دور ${author.name} — بيكتب سؤال أو تحدي لـ ${cur.name}`
-                    : `جاري اختيار مين هيكتب السؤال لـ ${cur.name}`;
+                    ? `${author.name} بيكتب سؤال أو تحدي لـ ${cur.name}`
+                    : `جاري اختيار مين هيكتب البطاقة لـ ${cur.name}`;
             } else {
-                text = mine ? 'دورك الآن — جاوب قبل ما الوقت يخلص' : `دور ${cur.name} — بيجاوب دلوقتي`;
+                icon = mine ? 'fa-stopwatch' : 'fa-hourglass-half';
+                text = mine ? 'دورك الآن — جاوب قبل ما الوقت يخلص' : `${cur.name} بيجاوب دلوقتي`;
             }
-            banner.innerText = text;
-            banner.className = 'text-center text-sm font-extrabold rounded-2xl px-4 py-3 border ' +
-                (mine ? 'bg-emerald-500/15 border-emerald-500/40 text-emerald-200' : 'bg-slate-800/70 border-slate-700 text-slate-200');
+            banner.innerHTML = '<i class="fas ' + icon + ' ml-1.5"></i>' + text;
+            banner.className = 'text-center text-sm sm:text-base font-black rounded-2xl px-4 py-3 border ' +
+                (mine ? 'bg-emerald-500/15 border-emerald-400/60 text-emerald-100' : 'bg-slate-800/70 border-slate-700 text-slate-200');
             banner.classList.remove('hidden');
 
             const key = phase + '|' + cur.id + '|' + (gameState.level || 1) + '|' + (gameState.roundInLevel || 1) + '|' + (gameState.teamAuthorId || '');
@@ -6584,6 +6743,70 @@
             }
         }
 
+        // ===== تقييم البطاقة: اختياري، بعد ما تخلص، ومش بيوقف اللعب =====
+        const ratedCardIds = new Set();
+        // مدة عرض نتيجة البطاقة قبل الانتقال التلقائي (كانت 2.6 ثانية).
+        // زوّدناها شوية عشان اللاعب يلحق يقرا الإجابة ويقيّم البطاقة لو حب.
+        const RESULT_HOLD_MS = 4500;
+        function feedbackDocRef(cardId) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'card_feedback', String(cardId));
+        }
+
+        // البطاقات اللي ليها تقييم موقعي هي بطاقات البنك بس (الأساسي + المستورد من الأدمن).
+        // بطاقات الغرفة اللي بيكتبها لاعب أو الفريق خاصة بالغرفة، ومش بتطلع لمجموعة عامة.
+        function isRateableCard(card) {
+            if (!card || !card.id) return false;
+            if (card.authorId) return false;
+            const id = String(card.id);
+            return (BUILTIN_QUESTIONS || []).some(c => c && c.id === id)
+                || (BUILTIN_CHALLENGES || []).some(c => c && c.id === id);
+        }
+
+        function renderCardRatingBox() {
+            const box = document.getElementById('card-rating-box');
+            if (!box) return;
+            const card = gameState.currentCard;
+            const show = !!card && isRateableCard(card) && gameState.phase === 'card' && gameState.answerRevealed && !!gameState.resultAt;
+            box.classList.toggle('hidden', !show);
+            if (!show) return;
+            const done = ratedCardIds.has(card.id);
+            ['btn-rate-good', 'btn-rate-bad'].forEach(id => {
+                const b = document.getElementById(id);
+                if (b) { b.disabled = done; b.classList.toggle('opacity-40', done); }
+            });
+            const note = document.getElementById('card-rating-note');
+            if (note) note.innerText = done ? 'اتسجل ✓' : 'اختياري';
+        }
+
+        window.rateCurrentCard = guard('rateCurrentCard', async (verdict) => {
+            if (verdict !== 'good' && verdict !== 'bad') return;
+            const card = gameState.currentCard;
+            if (!card || !card.id || !gameState.answerRevealed) return;
+            if (!isRateableCard(card)) return;
+            if (ratedCardIds.has(card.id)) return;
+            if (!isFirebaseReady || !db) {
+                showToast('تقييم البطاقات بيتسجل في اللعب الأونلاين. اللعب شغال عادي.', 'warning');
+                return;
+            }
+            ratedCardIds.add(card.id);
+            renderCardRatingBox();
+            try {
+                // المستند فيه العدّادين بس: واحد +1 والتاني +0، ومفيش نص ولا اسم ولا أي حاجة
+                // بتتغير مع تعديل الأدمن لنص البطاقة. القاعدة بتقبل زيادة عدّاد واحد بالظبط.
+                await setDoc(feedbackDocRef(card.id), {
+                    good: increment(verdict === 'good' ? 1 : 0),
+                    bad: increment(verdict === 'bad' ? 1 : 0),
+                    lastAt: serverTimestamp()
+                }, { merge: true });
+                showToast(verdict === 'good' ? 'تسلم! البطاقة اتحسبت «حلوة»' : 'شكراً، اتسجلت «فيها مشكلة»', 'success');
+            } catch (err) {
+                ratedCardIds.delete(card.id);
+                renderCardRatingBox();
+                const code = err && err.code ? err.code : 'خطأ';
+                showToast('مش قادر أسجّل التقييم دلوقتي (' + code + '). اللعب مكمّل عادي.', 'warning');
+            }
+        });
+
         function renderActiveCard() {
             const card = gameState.currentCard;
             if (!card) return;
@@ -6715,6 +6938,7 @@
                     extraNote.classList.add('hidden');
                 }
             }
+            renderCardRatingBox();
             renderMiniScoreboard();
         }
 
