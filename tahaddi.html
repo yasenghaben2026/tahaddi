@@ -1327,7 +1327,871 @@
             return { questions: cleanQuestions, challenges };
         }
 
-        const DATABASE = buildMassiveDatabase();
+        // ===== تنقيح البنك: تلميحات مساعدة، تصحيح الملتبس، وتقليل التكرار =====
+        const BANK_CURATION = {
+            dropQuestionIds: ["Q_156", "Q_158", "Q_160", "Q_162", "Q_164", "Q_166", "Q_168", "Q_170", "Q_172", "Q_174", "Q_176", "Q_178", "Q_180", "Q_182", "Q_184", "Q_186", "Q_188", "Q_190", "Q_192", "Q_194", "Q_395", "Q_398", "Q_401", "Q_404", "Q_407", "Q_410", "Q_413", "Q_416", "Q_419", "Q_422", "Q_425", "Q_428", "Q_431", "Q_434", "Q_437", "Q_440", "Q_443", "Q_446", "Q_449", "Q_452"],
+            dropChallengeIds: ["C_182", "C_183", "C_184", "C_185", "C_186", "C_187", "C_188", "C_189", "C_190", "C_38", "C_41", "C_46", "C_50", "C_53", "C_57", "C_61", "C_65", "C_69", "C_72", "C_77"],
+            cardFixes: {
+             "Q_27": {
+              "options": [
+               "حجرتان",
+               "ثلاث حجرات",
+               "أربع حجرات",
+               "ست حجرات"
+              ],
+              "answer": "أربع حجرات",
+              "hint": "أذينان وبطينان."
+             },
+             "Q_78": {
+              "text": "ما هي العاصمة الإدارية لدولة \"جنوب أفريقيا\"؟",
+              "hint": "البرلمان في كيب تاون، لكن الحكومة والإدارة في مدينة تانية."
+             },
+             "Q_38": {
+              "text": "ما هي أطول سلسلة جبال قارية في العالم؟",
+              "options": [
+               "الأنديز",
+               "الهيمالايا",
+               "الألب",
+               "روكي"
+              ],
+              "answer": "الأنديز",
+              "hint": "سلسلة على طول الساحل الغربي لأمريكا الجنوبية.",
+              "level": 2,
+              "category": "جغرافيا"
+             }
+            },
+            ruleFixes: {"C_181": {"type": "count", "minCount": 6}},
+            newQuestions: [
+             {
+              "id": "NQ_1",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "ما ناتج 15% من العدد 200؟",
+              "options": [
+               "20",
+               "30",
+               "35",
+               "45"
+              ],
+              "answer": "30",
+              "hint": "احسب 10% الأول، وبعدين ضيف نصهم."
+             },
+             {
+              "id": "NQ_2",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "إذا كان ثمن 3 أقلام 12 جنيهًا، فكم ثمن 7 أقلام من نفس النوع؟",
+              "options": [
+               "21",
+               "24",
+               "28",
+               "35"
+              ],
+              "answer": "28",
+              "hint": "اعرف ثمن القلم الواحد الأول."
+             },
+             {
+              "id": "NQ_3",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "قطار يسير بسرعة 60 كم في الساعة، كم كيلومترًا يقطع في 45 دقيقة؟",
+              "options": [
+               "30",
+               "40",
+               "45",
+               "50"
+              ],
+              "answer": "45",
+              "hint": "45 دقيقة هي ثلاثة أرباع الساعة."
+             },
+             {
+              "id": "NQ_4",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "ما ناتج (7 × 8) − (9 + 5)؟",
+              "options": [
+               "40",
+               "42",
+               "44",
+               "46"
+              ],
+              "answer": "42",
+              "hint": "احسب القوسين الأول، وبعدين اطرح."
+             },
+             {
+              "id": "NQ_5",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "ما ناتج نصف العدد 48 زائد ثلثه؟",
+              "options": [
+               "32",
+               "36",
+               "40",
+               "44"
+              ],
+              "answer": "40",
+              "hint": "احسب النصف لوحده والثلث لوحده."
+             },
+             {
+              "id": "NQ_6",
+              "level": 1,
+              "category": "ذكاء وحساب سريع",
+              "text": "ما مجموع أول خمسة أعداد زوجية (2، 4، 6، 8، 10)؟",
+              "options": [
+               "24",
+               "28",
+               "30",
+               "32"
+              ],
+              "answer": "30",
+              "hint": "اجمعهم بالترتيب من الأصغر."
+             },
+             {
+              "id": "NQ_7",
+              "level": 3,
+              "category": "ذكاء وحساب",
+              "text": "عمر أحمد ضعف عمر سالم، ومجموع عمريهما 36 سنة. كم عمر سالم؟",
+              "options": [
+               "9",
+               "12",
+               "15",
+               "18"
+              ],
+              "answer": "12",
+              "hint": "مجموع الأعمار = 3 أجزاء متساوية."
+             },
+             {
+              "id": "NQ_8",
+              "level": 1,
+              "category": "ذكاء وحساب سريع",
+              "text": "ما العدد الذي إذا أضفت إليه 7 يصبح 23؟",
+              "options": [
+               "14",
+               "16",
+               "17",
+               "30"
+              ],
+              "answer": "16",
+              "hint": "اطرح 7 من 23."
+             },
+             {
+              "id": "NQ_9",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "20% من العدد 250 كم تساوي؟",
+              "options": [
+               "25",
+               "40",
+               "50",
+               "75"
+              ],
+              "answer": "50",
+              "hint": "20% يعني خُمس العدد."
+             },
+             {
+              "id": "NQ_10",
+              "level": 1,
+              "category": "ذكاء وحساب سريع",
+              "text": "ما ناتج 144 ÷ 12؟",
+              "options": [
+               "10",
+               "11",
+               "12",
+               "14"
+              ],
+              "answer": "12",
+              "hint": "12 × 12 = 144."
+             },
+             {
+              "id": "NQ_11",
+              "level": 1,
+              "category": "ذكاء وحساب سريع",
+              "text": "في قاعة 6 صفوف، كل صف فيه 8 كراسي. كم كرسيًا في القاعة؟",
+              "options": [
+               "42",
+               "46",
+               "48",
+               "54"
+              ],
+              "answer": "48",
+              "hint": "اضرب عدد الصفوف في عدد الكراسي."
+             },
+             {
+              "id": "NQ_12",
+              "level": 3,
+              "category": "ذكاء وحساب",
+              "text": "خمسة عمال ينجزون عملًا في 12 يومًا. بنفس المعدل، كم يومًا يحتاج عشرة عمال؟",
+              "options": [
+               "4",
+               "6",
+               "8",
+               "24"
+              ],
+              "answer": "6",
+              "hint": "لو ضاعفت عدد العمال، المدة بتنزل النص."
+             },
+             {
+              "id": "NQ_13",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "ما ناتج 3² + 4²؟",
+              "options": [
+               "12",
+               "14",
+               "25",
+               "49"
+              ],
+              "answer": "25",
+              "hint": "مربع العدد يعني ضربه في نفسه."
+             },
+             {
+              "id": "NQ_14",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "ما ناتج ثلث 90 زائد ربع 40؟",
+              "options": [
+               "35",
+               "40",
+               "45",
+               "50"
+              ],
+              "answer": "40",
+              "hint": "احسب كل جزء لوحده الأول."
+             },
+             {
+              "id": "NQ_15",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "راتب 1200 جنيه، صُرف منه 25%. كم بقي؟",
+              "options": [
+               "300",
+               "800",
+               "900",
+               "950"
+              ],
+              "answer": "900",
+              "hint": "25% هو ربع المبلغ."
+             },
+             {
+              "id": "NQ_16",
+              "level": 2,
+              "category": "ذكاء وحساب",
+              "text": "ساعة تسبق الوقت الحقيقي بعشر دقائق، وأشارت إلى 3:00. كم الوقت الحقيقي؟",
+              "options": [
+               "2:40",
+               "2:50",
+               "3:10",
+               "3:20"
+              ],
+              "answer": "2:50",
+              "hint": "الساعة مقدّمة، يعني الوقت الحقيقي أقل."
+             },
+             {
+              "id": "NQ_17",
+              "level": 1,
+              "category": "ألغاز ذكية",
+              "text": "ما هو الشيء الذي كلما زاد نقص؟",
+              "options": [
+               "العمر",
+               "المال",
+               "الظل",
+               "الماء"
+              ],
+              "answer": "العمر",
+              "hint": "فكّر في شيء ماشي في اتجاه واحد."
+             },
+             {
+              "id": "NQ_18",
+              "level": 1,
+              "category": "ألغاز ذكية",
+              "text": "ما هو الشيء الذي له أسنان ولا يعض؟",
+              "options": [
+               "المشط",
+               "السكين",
+               "المنشار",
+               "الفرشاة"
+              ],
+              "answer": "المشط",
+              "hint": "تلاقيه في الحمام أو في جيبك."
+             },
+             {
+              "id": "NQ_19",
+              "level": 2,
+              "category": "ألغاز ذكية",
+              "text": "ما هو الشيء الذي يمشي بلا رجلين ويبكي بلا عينين؟",
+              "options": [
+               "السحاب",
+               "الريح",
+               "النهر",
+               "الظل"
+              ],
+              "answer": "السحاب",
+              "hint": "تشوفه في السما قبل المطر."
+             },
+             {
+              "id": "NQ_20",
+              "level": 2,
+              "category": "ألغاز ذكية",
+              "text": "ما هو الشيء الذي إذا دخل الماء لم يبتل؟",
+              "options": [
+               "الضوء",
+               "الملح",
+               "السكر",
+               "الخشب"
+              ],
+              "answer": "الضوء",
+              "hint": "مش جسم صلب أصلًا."
+             },
+             {
+              "id": "NQ_21",
+              "level": 2,
+              "category": "ألغاز ذكية",
+              "text": "أخت خالك وليست خالتك، فمن هي؟",
+              "options": [
+               "أمك",
+               "عمتك",
+               "بنت خالك",
+               "زوجة خالك"
+              ],
+              "answer": "أمك",
+              "hint": "فكّر في أقرب ست في العيلة."
+             },
+             {
+              "id": "NQ_22",
+              "level": 1,
+              "category": "ألغاز ذكية",
+              "text": "ما هو الشيء الذي يسمع بلا أذن ويتكلم بلا لسان؟",
+              "options": [
+               "الهاتف",
+               "الكتاب",
+               "المرآة",
+               "الباب"
+              ],
+              "answer": "الهاتف",
+              "hint": "بتحمله في إيدك كل يوم."
+             },
+             {
+              "id": "NQ_23",
+              "level": 2,
+              "category": "ألغاز ذكية",
+              "text": "ما هو الشيء الذي له وجه ويدان ولا رجلان؟",
+              "options": [
+               "الساعة",
+               "الكرسي",
+               "الباب",
+               "النافذة"
+              ],
+              "answer": "الساعة",
+              "hint": "بتقيس الوقت."
+             },
+             {
+              "id": "NQ_24",
+              "level": 2,
+              "category": "ألغاز ذكية",
+              "text": "ما هو البيت الذي لا أبواب له ولا نوافذ؟",
+              "options": [
+               "بيت الشعر",
+               "بيت العنكبوت",
+               "الخيمة",
+               "الكهف"
+              ],
+              "answer": "بيت الشعر",
+              "hint": "بيت من كلام، مش من طوب."
+             },
+             {
+              "id": "NQ_25",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "ما جمع كلمة \"قلم\"؟",
+              "options": [
+               "أقلام",
+               "أقلمة",
+               "قلمون",
+               "قوالم"
+              ],
+              "answer": "أقلام",
+              "hint": "جمع التكسير الشائع للكلمة."
+             },
+             {
+              "id": "NQ_26",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "ما مفرد كلمة \"كتب\"؟",
+              "options": [
+               "كتاب",
+               "كاتب",
+               "مكتبة",
+               "كتابة"
+              ],
+              "answer": "كتاب",
+              "hint": "شيء بتقرأ فيه."
+             },
+             {
+              "id": "NQ_27",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "ما ضد كلمة \"الكرم\"؟",
+              "options": [
+               "البخل",
+               "الجود",
+               "السخاء",
+               "العطاء"
+              ],
+              "answer": "البخل",
+              "hint": "التلاتة التانية معناها قريب من الكرم."
+             },
+             {
+              "id": "NQ_28",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "ما مرادف كلمة \"سعيد\"؟",
+              "options": [
+               "مسرور",
+               "حزين",
+               "غاضب",
+               "خائف"
+              ],
+              "answer": "مسرور",
+              "hint": "نفس المعنى بكلمة تانية."
+             },
+             {
+              "id": "NQ_29",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "كم عدد حروف الهجاء العربية؟",
+              "options": [
+               "26",
+               "27",
+               "28",
+               "30"
+              ],
+              "answer": "28",
+              "hint": "تبدأ بالألف وتنتهي بالياء."
+             },
+             {
+              "id": "NQ_30",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "ما جمع كلمة \"مدرسة\"؟",
+              "options": [
+               "مدارس",
+               "مدرسات",
+               "مدرسون",
+               "أمدرسة"
+              ],
+              "answer": "مدارس",
+              "hint": "جمع تكسير، مش جمع مؤنث سالم."
+             },
+             {
+              "id": "NQ_31",
+              "level": 1,
+              "category": "لغة وأدب",
+              "text": "ما ضد كلمة \"الصدق\"؟",
+              "options": [
+               "الكذب",
+               "الأمانة",
+               "الوفاء",
+               "الصراحة"
+              ],
+              "answer": "الكذب",
+              "hint": "عكس قول الحق."
+             },
+             {
+              "id": "NQ_32",
+              "level": 2,
+              "category": "لغة وأدب",
+              "text": "ما اسم الفاعل من الفعل \"كتب\"؟",
+              "options": [
+               "كاتب",
+               "مكتوب",
+               "كتابة",
+               "كتاب"
+              ],
+              "answer": "كاتب",
+              "hint": "اللي بيعمل الفعل، مش اللي حصل له."
+             },
+             {
+              "id": "NQ_33",
+              "level": 2,
+              "category": "جغرافيا",
+              "text": "ما هي أكبر جزيرة في العالم من حيث المساحة؟",
+              "options": [
+               "غرينلاند",
+               "مدغشقر",
+               "بورنيو",
+               "أستراليا"
+              ],
+              "answer": "غرينلاند",
+              "hint": "جزيرة كبيرة تابعة للدنمارك."
+             },
+             {
+              "id": "NQ_34",
+              "level": 2,
+              "category": "جغرافيا",
+              "text": "ما هي أطول سلسلة جبال قارية في العالم؟",
+              "options": [
+               "الأنديز",
+               "الهيمالايا",
+               "الألب",
+               "روكي"
+              ],
+              "answer": "الأنديز",
+              "hint": "سلسلة على طول الساحل الغربي لأمريكا الجنوبية."
+             },
+             {
+              "id": "NQ_35",
+              "level": 1,
+              "category": "جغرافيا",
+              "text": "ما هو أكبر محيط في العالم؟",
+              "options": [
+               "المحيط الهادي",
+               "المحيط الأطلسي",
+               "المحيط الهندي",
+               "المحيط المتجمد الشمالي"
+              ],
+              "answer": "المحيط الهادي",
+              "hint": "بين آسيا وأمريكا."
+             },
+             {
+              "id": "NQ_36",
+              "level": 2,
+              "category": "علوم ومعلومات عامة",
+              "text": "ما هو الغاز الذي تستهلكه النباتات في عملية البناء الضوئي؟",
+              "options": [
+               "ثاني أكسيد الكربون",
+               "الأكسجين",
+               "النيتروجين",
+               "الهيدروجين"
+              ],
+              "answer": "ثاني أكسيد الكربون",
+              "hint": "النبات بياخده وبيطلّع أكسجين."
+             },
+             {
+              "id": "NQ_37",
+              "level": 1,
+              "category": "معلومات عامة",
+              "text": "كم عدد أيام السنة الكبيسة؟",
+              "options": [
+               "364",
+               "365",
+               "366",
+               "367"
+              ],
+              "answer": "366",
+              "hint": "فيها يوم زيادة في شهر فبراير."
+             },
+             {
+              "id": "NQ_38",
+              "level": 2,
+              "category": "معلومات عامة",
+              "text": "ما هي الدولة الأكثر سكانًا في العالم حاليًا؟",
+              "options": [
+               "الهند",
+               "الصين",
+               "الولايات المتحدة",
+               "إندونيسيا"
+              ],
+              "answer": "الهند",
+              "hint": "سبقت الصين في عدد السكان سنة 2023."
+             },
+             {
+              "id": "NQ_39",
+              "level": 1,
+              "category": "معلومات طبية عامة",
+              "text": "ما هو العضو الذي يضخ الدم في جسم الإنسان؟",
+              "options": [
+               "القلب",
+               "الكبد",
+               "الرئة",
+               "الكلية"
+              ],
+              "answer": "القلب",
+              "hint": "بين الرئتين."
+             },
+             {
+              "id": "NQ_40",
+              "level": 1,
+              "category": "جغرافيا",
+              "text": "ما هو أطول نهر في قارة أفريقيا؟",
+              "options": [
+               "نهر النيل",
+               "نهر الكونغو",
+               "نهر النيجر",
+               "نهر الزمبيزي"
+              ],
+              "answer": "نهر النيل",
+              "hint": "بيمر بمصر والسودان."
+             }
+            ],
+            newChallenges: [
+             {
+              "id": "NC_1",
+              "level": 1,
+              "category": "إبداع وتفكير",
+              "text": "اكتب 4 أشياء تفعلها قبل النوم (افصل بينها بمسافة أو فاصلة)!",
+              "hint": "اذكر أفعال واضحة ومختلفة.",
+              "validationRule": {
+               "type": "count",
+               "minCount": 4
+              }
+             },
+             {
+              "id": "NC_2",
+              "level": 1,
+              "category": "إبداع وتفكير",
+              "text": "اكتب 3 أشياء تشكر عليها شخصًا موجودًا معك في الغرفة!",
+              "hint": "ثلاثة أشياء مختلفة، مش نفس الجملة مكررة.",
+              "validationRule": {
+               "type": "count",
+               "minCount": 3
+              }
+             },
+             {
+              "id": "NC_3",
+              "level": 1,
+              "category": "إبداع وتفكير",
+              "text": "اكتب 4 أشياء تجدها في الشارع عادة (افصل بينها بمسافة أو فاصلة)!",
+              "hint": "حاجات مادية بتشوفها بعينك.",
+              "validationRule": {
+               "type": "count",
+               "minCount": 4
+              }
+             },
+             {
+              "id": "NC_4",
+              "level": 2,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب 5 أسماء أولاد تبدأ بحرف (الألف) في رد واحد!",
+              "hint": "خمس أسماء مختلفة، مش اسم مكرر.",
+              "validationRule": {
+               "type": "letter_count",
+               "letter": "ا",
+               "minCount": 5
+              }
+             },
+             {
+              "id": "NC_5",
+              "level": 2,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب 4 أسماء أفلام أو مسلسلات تبدأ بحرف (الميم)!",
+              "hint": "أربعة عناوين مختلفة.",
+              "validationRule": {
+               "type": "letter_count",
+               "letter": "م",
+               "minCount": 4
+              }
+             },
+             {
+              "id": "NC_6",
+              "level": 2,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب 3 مدن عربية تبدأ بحرف (القاف)!",
+              "hint": "ال التعريف مش بتحسب، الحرف اللي بعدها.",
+              "validationRule": {
+               "type": "letter_count",
+               "letter": "ق",
+               "minCount": 3
+              }
+             },
+             {
+              "id": "NC_7",
+              "level": 2,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب 5 كلمات بدون استخدام حرف الألف إطلاقاً!",
+              "hint": "خلي بالك من ال التعريف.",
+              "validationRule": {
+               "type": "no_letter",
+               "forbidden": "ا",
+               "minCount": 5
+              }
+             },
+             {
+              "id": "NC_8",
+              "level": 3,
+              "category": "تحدي الحروف والأعداد",
+              "text": "صف غرفتك في 6 كلمات على الأقل بدون استخدام حرف (الميم)!",
+              "hint": "استبدل أي كلمة فيها ميم بكلمة تانية.",
+              "validationRule": {
+               "type": "no_letter",
+               "forbidden": "م",
+               "minCount": 6
+              }
+             },
+             {
+              "id": "NC_9",
+              "level": 3,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب جملة مفيدة من 6 كلمات على الأقل بدون أي حرف منقوط!",
+              "hint": "الحروف المنقوطة زي ب وت وج وخ وذ وز وش وض وظ وغ وف وق ون وي.",
+              "validationRule": {
+               "type": "no_dots",
+               "minCount": 6
+              }
+             },
+             {
+              "id": "NC_10",
+              "level": 2,
+              "category": "إبداع وتفكير",
+              "text": "اكتب نكتة قصيرة من 8 كلمات على الأقل!",
+              "hint": "خليها قصيرة وواضحة، مش لازم تكون جديدة.",
+              "validationRule": {
+               "type": "words",
+               "minCount": 8
+              }
+             },
+             {
+              "id": "NC_11",
+              "level": 1,
+              "category": "إبداع وتفكير",
+              "text": "اكتب رسالة قصيرة لصديق تشكره فيها، من 7 كلمات على الأقل!",
+              "hint": "قول ليه بتشكره بالظبط.",
+              "validationRule": {
+               "type": "words",
+               "minCount": 7
+              }
+             },
+             {
+              "id": "NC_12",
+              "level": 2,
+              "category": "إبداع وتفكير",
+              "text": "اكتب 3 أسباب تجعل القهوة مشروبك المفضل في جملة من 6 كلمات على الأقل!",
+              "hint": "اذكر الأسباب في جملة واحدة.",
+              "validationRule": {
+               "type": "words",
+               "minCount": 6
+              }
+             },
+             {
+              "id": "NC_13",
+              "level": 3,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب جملة من 5 كلمات كل كلماتها تبدأ بحرف (الباء)!",
+              "hint": "كل كلمة لازم تبدأ بالباء، حتى الأفعال.",
+              "validationRule": {
+               "type": "letter_count",
+               "letter": "ب",
+               "minCount": 5
+              }
+             },
+             {
+              "id": "NC_14",
+              "level": 3,
+              "category": "تحدي الحروف والأعداد",
+              "text": "اكتب 5 أشياء في مطبخك تبدأ بحرف (الكاف)!",
+              "hint": "أدوات وأواني بتستخدمها في المطبخ.",
+              "validationRule": {
+               "type": "letter_count",
+               "letter": "ك",
+               "minCount": 5
+              }
+             },
+             {
+              "id": "NC_15",
+              "level": 1,
+              "category": "أكمل المثل العربي",
+              "text": "اكتب المثل كامل: \"الطيور على أشكالها...\"",
+              "hint": "الكلمة الناقصة من 3 حروف.",
+              "validationRule": {
+               "type": "proverb",
+               "expectedWord": "تقع",
+               "minCount": 3
+              }
+             },
+             {
+              "id": "NC_16",
+              "level": 1,
+              "category": "أكمل المثل العربي",
+              "text": "اكتب المثل كامل: \"من جدّ...\"",
+              "hint": "اللي بيتعب بيوصل.",
+              "validationRule": {
+               "type": "proverb",
+               "expectedWord": "وجد",
+               "minCount": 2
+              }
+             },
+             {
+              "id": "NC_17",
+              "level": 1,
+              "category": "أكمل المثل العربي",
+              "text": "اكتب المثل كامل: \"الجار قبل...\"",
+              "hint": "قبل البيت نفسه.",
+              "validationRule": {
+               "type": "proverb",
+               "expectedWord": "الدار",
+               "minCount": 3
+              }
+             },
+             {
+              "id": "NC_18",
+              "level": 2,
+              "category": "أكمل المثل العربي",
+              "text": "اكتب المثل كامل: \"رجع بخفي...\"",
+              "hint": "يعني رجع خايب من غير حاجة.",
+              "validationRule": {
+               "type": "proverb",
+               "expectedWord": "حنين",
+               "minCount": 3
+              }
+             },
+             {
+              "id": "NC_19",
+              "level": 2,
+              "category": "أكمل المثل العربي",
+              "text": "اكتب المثل كامل: \"خير الكلام ما قلّ...\"",
+              "hint": "القليل المفيد أفضل من الكثير.",
+              "validationRule": {
+               "type": "proverb",
+               "expectedWord": "ودل",
+               "minCount": 3
+              }
+             },
+             {
+              "id": "NC_20",
+              "level": 1,
+              "category": "إبداع وتفكير",
+              "text": "اكتب 4 أشياء تفعلها في يوم ممطر (افصل بينها بمسافة أو فاصلة)!",
+              "hint": "أفعال حقيقية، مش نفس الكلمة مكررة.",
+              "validationRule": {
+               "type": "count",
+               "minCount": 4
+              }
+             }
+            ]
+        };
+
+        function curateBank(db) {
+            const C = BANK_CURATION;
+            const dropQ = new Set(C.dropQuestionIds);
+            const dropC = new Set(C.dropChallengeIds);
+            const capitalTips = [
+                'العاصمة هي مقر الحكم، ومش بالضرورة أكبر مدينة في البلد.',
+                'فكّر في المدينة اللي فيها الحكومة أو البرلمان، مش المدينة الأشهر سياحياً.',
+                'بعض الدول عندها أكتر من مدينة كبيرة؛ العاصمة هي اللي فيها الحكم.'
+            ];
+            const seqTip = 'اطرح كل رقم من الرقم اللي بعده؛ لو الفرق ثابت، كمّل بنفس الخطوة.';
+            const ayahTip = 'قارن السورة بسورة تعرف عدد آياتها: هل هي أطول منها ولا أقصر؟';
+            let capIdx = 0;
+            const fixHint = (card) => {
+                const t = card.text || '';
+                if (t.indexOf('ما هي العاصمة الرسمية') === 0) return capitalTips[capIdx++ % capitalTips.length];
+                if (t.indexOf('أكمل الرقم الناقص') === 0) return seqTip;
+                if (t.indexOf('عدد آيات') !== -1) return ayahTip;
+                return card.hint;
+            };
+            const prep = (card) => {
+                const fixed = C.cardFixes[card.id] ? Object.assign({}, card, C.cardFixes[card.id]) : Object.assign({}, card);
+                fixed.hint = fixHint(fixed);
+                if (C.ruleFixes[fixed.id] && fixed.validationRule) {
+                    fixed.validationRule = Object.assign({}, fixed.validationRule, C.ruleFixes[fixed.id]);
+                }
+                return fixed;
+            };
+            const questions = db.questions.filter(x => !dropQ.has(x.id)).map(prep).concat(C.newQuestions);
+            const challenges = db.challenges.filter(x => !dropC.has(x.id)).map(prep).concat(C.newChallenges);
+            return { questions, challenges };
+        }
+
+        const DATABASE = curateBank(buildMassiveDatabase());
         const BUILTIN_QUESTIONS = DATABASE.questions;
         const BUILTIN_CHALLENGES = DATABASE.challenges;
 
@@ -1544,11 +2408,17 @@
             return editDistance(answer, expected) <= limit;
         }
 
-        function validateSmartChallengeResponse(rawText, rule) {
+        function validateSmartChallengeResponse(rawText, rule, cardText) {
             const cleaned = rawText.replace(/[،,؛;/\n\r\-–—•*]+/g, ' ').trim();
             const rawTokens = cleaned.split(/\s+/).filter(t => t.length > 0);
             const validTokens = rawTokens.filter(t => !isGibberishToken(t));
             const uniqueTokens = Array.from(new Set(validTokens.map(t => normalizeArabic(t))));
+            // كلمات نص البطاقة نفسها مش بتتحسب كإجابة (عشان محدش ينسخ نص البطاقة ويعدّي)
+            const promptTokens = new Set(normalizeArabic(String(cardText || '')).split(' ').filter(Boolean));
+            const ownTokens = uniqueTokens.filter(t => !promptTokens.has(t));
+            if (rule && !ownTokens.length) {
+                return { valid: false, reason: 'اكتب إجابتك بكلماتك، مش نفس كلمات البطاقة.' };
+            }
 
             if (!rule) {
                 return uniqueTokens.length >= 2
@@ -1558,10 +2428,11 @@
 
             if (rule.type === 'count' || rule.type === 'words') {
                 const req = rule.minCount || 4;
-                if (uniqueTokens.length < req) {
+                const counted = rule.type === 'count' ? ownTokens : uniqueTokens;
+                if (counted.length < req) {
                     return {
                         valid: false,
-                        reason: `المطلوب (${req}) عناصر أو كلمات مختلفة على الأقل، وأنت كتبت (${uniqueTokens.length}) فقط!`
+                        reason: `المطلوب (${req}) عناصر أو كلمات مختلفة على الأقل، وأنت كتبت (${counted.length}) فقط!`
                     };
                 }
                 return { valid: true };
@@ -1590,6 +2461,14 @@
                     return {
                         valid: false,
                         reason: `إكمال المثل غير دقيق! الكلمة الصحيحة هي "${rule.expectedWord}".`
+                    };
+                }
+                // المطلوب المثل كامل، مش الكلمة الناقصة لوحدها
+                const needWords = rule.minCount || 3;
+                if (uniqueTokens.length < needWords) {
+                    return {
+                        valid: false,
+                        reason: `اكتب المثل كامل، مش الكلمة الناقصة بس (${needWords}) كلمات على الأقل.`
                     };
                 }
                 return { valid: true };
@@ -5145,7 +6024,7 @@
                     return;
                 }
                 const rule = gameState.currentCard ? gameState.currentCard.validationRule : null;
-                const check = validateSmartChallengeResponse(text, rule);
+                const check = validateSmartChallengeResponse(text, rule, gameState.currentCard ? gameState.currentCard.text : '');
                 if (!check.valid && (!rule || rule.type !== 'exact')) {
                     playLoseSound();
                     showToast(`⚠️ تدقيق الإجابة: ${check.reason}`, 'error');
