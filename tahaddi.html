@@ -1309,6 +1309,88 @@
         const BUILTIN_QUESTIONS = DATABASE.questions;
         const BUILTIN_CHALLENGES = DATABASE.challenges;
 
+        // ===== إعدادات البنك من لوحة الإدارة (إخفاء / تعديل / بطاقات مستوردة) =====
+        const BANK_CACHE_KEY = 'tahadi_bank_config';
+        const BANK_BASE_Q = BUILTIN_QUESTIONS.slice();
+        const BANK_BASE_C = BUILTIN_CHALLENGES.slice();
+
+        function loadBankConfigCache() {
+            try {
+                const raw = localStorage.getItem(BANK_CACHE_KEY);
+                return raw ? JSON.parse(raw) : null;
+            } catch (e) { return null; }
+        }
+        function saveBankConfigCache(cfg) {
+            try { localStorage.setItem(BANK_CACHE_KEY, JSON.stringify(cfg)); } catch (e) { /* ignore */ }
+        }
+        function sanitizeBankConfig(raw) {
+            const cfg = (raw && typeof raw === 'object') ? raw : {};
+            const hiddenIds = Array.isArray(cfg.hiddenIds)
+                ? cfg.hiddenIds.filter(x => typeof x === 'string' && x).slice(0, 4000)
+                : [];
+            const cardEdits = {};
+            const editsIn = (cfg.cardEdits && typeof cfg.cardEdits === 'object') ? cfg.cardEdits : {};
+            Object.keys(editsIn).slice(0, 2000).forEach(k => {
+                const e = editsIn[k];
+                if (!e || typeof e !== 'object') return;
+                const out = {};
+                if (typeof e.text === 'string' && e.text.trim()) out.text = e.text.trim().slice(0, 180);
+                if (typeof e.hint === 'string' && e.hint.trim()) out.hint = e.hint.trim().slice(0, 90);
+                if (Object.keys(out).length) cardEdits[String(k).slice(0, 40)] = out;
+            });
+            const extraCards = Array.isArray(cfg.extraCards)
+                ? cfg.extraCards.filter(c => c && typeof c === 'object' && typeof c.text === 'string' && c.text.trim())
+                    .slice(0, 3000)
+                    .map((c, i) => ({
+                        id: (typeof c.id === 'string' && c.id) ? c.id.slice(0, 40) : ('X_' + i),
+                        type: c.type === 'challenge' ? 'challenge' : 'question',
+                        level: [1, 2, 3].includes(Number(c.level)) ? Number(c.level) : 1,
+                        category: (typeof c.category === 'string' && c.category.trim()) ? c.category.trim().slice(0, 40) : 'عام',
+                        text: c.text.trim().slice(0, 180),
+                        answer: (typeof c.answer === 'string') ? c.answer.trim().slice(0, 60) : '',
+                        hint: (typeof c.hint === 'string' && c.hint.trim()) ? c.hint.trim().slice(0, 90) : 'فكر جيداً قبل الإجابة!'
+                    }))
+                : [];
+            return { hiddenIds, cardEdits, extraCards };
+        }
+
+        // يطبّق الإعدادات على البنك الأساسي، ومن غير إعدادات يفضل البنك الأصلي زي ما هو
+        function applyBankConfig(rawCfg) {
+            const cfg = sanitizeBankConfig(rawCfg);
+            const hidden = new Set(cfg.hiddenIds);
+            const rebuildBase = (base) => base.map(card => {
+                if (hidden.has(card.id)) return null;
+                const edit = cfg.cardEdits[card.id];
+                if (!edit) return Object.assign({}, card);
+                return Object.assign({}, card, {
+                    text: edit.text || card.text,
+                    hint: edit.hint || card.hint
+                });
+            }).filter(Boolean);
+            const buildExtras = (type) => cfg.extraCards
+                .filter(x => x.type === type && !hidden.has(x.id))
+                .map(x => ({
+                    id: x.id,
+                    level: x.level,
+                    category: x.category,
+                    text: x.text,
+                    options: null,
+                    answer: (type === 'question' && x.answer) ? x.answer : 'إجابة مفتوحة',
+                    hint: x.hint,
+                    validationRule: (type === 'question' && x.answer)
+                        ? { type: 'exact', expected: x.answer }
+                        : { type: 'words', minCount: 3 }
+                }));
+            const nextQ = rebuildBase(BANK_BASE_Q).concat(buildExtras('question'));
+            const nextC = rebuildBase(BANK_BASE_C).concat(buildExtras('challenge'));
+            BUILTIN_QUESTIONS.length = 0;
+            BUILTIN_QUESTIONS.push(...nextQ);
+            BUILTIN_CHALLENGES.length = 0;
+            BUILTIN_CHALLENGES.push(...nextC);
+            try { updateBankCounterUI(); } catch (e) { /* ignore */ }
+            return cfg;
+        }
+
         // ==========================================
         // 2. SMART ANSWER VALIDATOR ENGINE
         // ==========================================
@@ -1337,15 +1419,19 @@
             bannedWords = Array.isArray(list) ? list.filter(w => typeof w === 'string' && w.trim()) : [];
             try { localStorage.setItem(BANNED_CACHE_KEY, JSON.stringify(bannedWords)); } catch (e) { /* ignore */ }
         }
-        async function fetchBannedWords() {
+        async function fetchSiteConfig() {
             if (!isFirebaseReady || !db || !doc || !getDoc) return;
             try {
                 const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'moderation'));
-                if (snap && snap.exists()) {
-                    const words = (snap.data() || {}).bannedWords;
-                    if (Array.isArray(words)) setBannedWords(words);
-                }
-            } catch (e) { /* القواعد لسه مش منشورة أو مفيش نت: نكمل بالقائمة المحفوظة على الجهاز */ }
+                if (!snap || !snap.exists()) return;
+                const data = snap.data() || {};
+                if (Array.isArray(data.bannedWords)) setBannedWords(data.bannedWords);
+                const cfg = sanitizeBankConfig({ hiddenIds: data.hiddenIds, cardEdits: data.cardEdits, extraCards: data.extraCards });
+                saveBankConfigCache(cfg);
+                // مابنغيّرش البنك وسط بطاقة شغالة، التغيير يستنى الجولة الجاية
+                const midCard = !!gameState.currentCard || ['card', 'team_author', 'wheel', 'handoff'].includes(gameState.phase);
+                if (!midCard) applyBankConfig(cfg);
+            } catch (e) { /* القواعد لسه مش منشورة أو مفيش نت: نكمل بالمحفوظ على الجهاز */ }
         }
         function findBannedWord(text) {
             if (!bannedWords.length) return null;
@@ -1705,7 +1791,7 @@
                     db = lib.getFirestore(app);
                     await withTimeout(lib.signInAnonymously(auth), 12000, 'تعذّر تسجيل الدخول المجهول');
                     isFirebaseReady = true;
-                    fetchBannedWords();
+                    fetchSiteConfig();
                 } catch (err) {
                     isFirebaseReady = false;
                     firebaseError = 'تعذّر الاتصال بخدمة الغرف: ' + (err && err.message ? err.message : 'خطأ غير معروف');
@@ -5006,6 +5092,9 @@
                 showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فاللعب متاح على هذا الجهاز فقط.', 'warning');
             }
         });
+
+        // تطبيق إعدادات البنك المحفوظة على الجهاز قبل أي لعب (من غير إعدادات = البنك الأصلي)
+        try { applyBankConfig(loadBankConfigCache()); } catch (e) { /* ignore */ }
     </script>
     <script>
         // لو لم تعمل وحدة اللعبة (متصفح قديم أو حجب للملفات)، تظهر رسالة بدل أزرار ميتة
