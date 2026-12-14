@@ -89,6 +89,10 @@
 </head>
 <body class="min-h-screen flex flex-col justify-between">
 
+    <div id="boot-error" class="hidden fixed inset-x-0 top-0 z-[60] p-3 text-center text-xs font-bold text-rose-100 bg-rose-900/95 border-b border-rose-500/60">
+        تعذّر تشغيل اللعبة على هذا المتصفح. حدّث المتصفح أو افتح الصفحة في كروم أو سفاري حديث، ولو استمرت المشكلة أرسل لنا هذه الرسالة: <span id="boot-error-detail"></span>
+    </div>
+
     <!-- Toast Notification Container -->
     <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
 
@@ -830,6 +834,8 @@
         const firebaseConfigured = () => Object.values(FIREBASE_CONFIG).every(v => typeof v === 'string' && v.trim() !== '');
 
         let fb = null;
+        // تُملأ بعد تحميل مكتبة Firestore، وكل استخدام لها محميّ بفحص isFirebaseReady
+        let doc = null, setDoc = null, getDoc = null, onSnapshot = null;
         async function loadFirebaseLibs() {
             if (fb) return fb;
             const [appMod, authMod, fsMod] = await Promise.all([
@@ -838,6 +844,7 @@
                 import("https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js")
             ]);
             fb = { ...appMod, ...authMod, ...fsMod };
+            ({ doc, setDoc, getDoc, onSnapshot } = fb);
             return fb;
         }
 
@@ -1476,6 +1483,15 @@
         const appId = typeof __app_id !== 'undefined' ? __app_id : 'tahadi-alshilla-app';
 
         let firebaseError = '';
+        let firebaseInitPromise = null;
+
+        function withTimeout(promise, ms, label) {
+            return Promise.race([
+                promise,
+                new Promise((_, reject) => setTimeout(() => reject(new Error(label + ' (مهلة ' + Math.round(ms / 1000) + ' ثانية)')), ms))
+            ]);
+        }
+
         async function initFirebase() {
             firebaseError = '';
             if (!firebaseConfigured()) {
@@ -1483,18 +1499,34 @@
                 firebaseError = 'لم يتم إعداد خدمة الغرف (Firebase) بعد، فاللعب الجماعي يعمل على هذا الجهاز فقط.';
                 return;
             }
-            try {
-                const lib = await loadFirebaseLibs();
-                const app = lib.initializeApp(FIREBASE_CONFIG);
-                auth = lib.getAuth(app);
-                db = lib.getFirestore(app);
-                await lib.signInAnonymously(auth);
-                isFirebaseReady = true;
-            } catch (err) {
-                isFirebaseReady = false;
-                firebaseError = 'تعذّر الاتصال بخدمة الغرف: ' + (err && err.message ? err.message : 'خطأ غير معروف');
-                console.error('Firebase init failed', err);
-            }
+            if (firebaseInitPromise) return firebaseInitPromise;
+            firebaseInitPromise = (async () => {
+                try {
+                    const lib = await withTimeout(loadFirebaseLibs(), 12000, 'تعذّر تحميل مكتبة Firebase');
+                    const app = lib.initializeApp(FIREBASE_CONFIG);
+                    auth = lib.getAuth(app);
+                    db = lib.getFirestore(app);
+                    await withTimeout(lib.signInAnonymously(auth), 12000, 'تعذّر تسجيل الدخول المجهول');
+                    isFirebaseReady = true;
+                } catch (err) {
+                    isFirebaseReady = false;
+                    firebaseError = 'تعذّر الاتصال بخدمة الغرف: ' + (err && err.message ? err.message : 'خطأ غير معروف');
+                    console.error('Firebase init failed', err);
+                }
+            })();
+            return firebaseInitPromise;
+        }
+
+        // انتظار محدود للاتصال قبل إنشاء غرفة أو الانضمام إليها
+        async function ensureFirebase(timeoutMs = 8000) {
+            if (isFirebaseReady) return true;
+            if (!firebaseConfigured()) return false;
+            if (!firebaseInitPromise) initFirebase();
+            await Promise.race([
+                firebaseInitPromise,
+                new Promise(r => setTimeout(r, timeoutMs))
+            ]);
+            return isFirebaseReady;
         }
 
         function updateBankCounterUI() {
@@ -1522,6 +1554,26 @@
             if (currentAnswer != null) return currentAnswer;
             try { return localStorage.getItem('tahadi_answer_' + card.id); } catch (e) { return null; }
         }
+
+        let cloudWarned = false;
+        function cloudWriteFailed(err) {
+            console.error('room write failed', err);
+            if (cloudWarned) return;
+            cloudWarned = true;
+            showToast('تعذّر إرسال تحديث الغرفة للخادم. تحقّق من الإنترنت، والغرفة تعمل الآن على هذا الجهاز فقط.', 'warning');
+        }
+
+        let visibleErrors = 0;
+        function reportError(where, err) {
+            console.error(where, err);
+            if (visibleErrors >= 3) return;
+            visibleErrors++;
+            const msg = err && err.message ? err.message : String(err || 'خطأ غير معروف');
+            showToast(`تعذّر إتمام العملية (${where}): ${msg}`, 'error');
+        }
+
+        window.addEventListener('error', (e) => reportError('خطأ في الصفحة', e.error || e.message));
+        window.addEventListener('unhandledrejection', (e) => reportError('عملية غير مكتملة', e.reason));
 
         function isMyTurn() {
             if (gameState.mode === 'local') return true;
@@ -1551,7 +1603,10 @@
                     localStorage.setItem(`tahadi_room_${gameState.roomCode}`, JSON.stringify(saveObj));
                     if (pushToCloud && isFirebaseReady && db && auth?.currentUser) {
                         const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'rooms', gameState.roomCode);
-                        await setDoc(roomRef, saveObj, { merge: true });
+                        // بلا انتظار: كتابة الشبكة لا يجوز أن تجمّد الأزرار على اتصال ضعيف
+                        setDoc(roomRef, saveObj, { merge: true }).catch(err => {
+                            cloudWriteFailed(err);
+                        });
                     }
                 }
             } catch (e) { /* Ignore */ }
@@ -1865,6 +1920,16 @@
         // ==========================================
         // 7. LOBBY & ONLINE ROOM LOGIC (SOLO VS TEAM)
         // ==========================================
+        function guard(name, fn) {
+            return async (...args) => {
+                try {
+                    return await fn(...args);
+                } catch (err) {
+                    reportError(name, err);
+                }
+            };
+        }
+
         window.initOnlineCreate = () => {
             playPopSound();
             document.getElementById('join-room-panel').classList.add('hidden');
@@ -1874,7 +1939,7 @@
             document.getElementById('create-host-name').focus();
         };
 
-        window.createCustomOnlineRoom = async () => {
+        window.createCustomOnlineRoom = guard('createCustomOnlineRoom', async () => {
             const hostName = document.getElementById('create-host-name').value.trim();
             const rawCode = document.getElementById('create-room-code').value.trim().toUpperCase().replace(/[^A-Z0-9\u0600-\u06FF]/g, '');
 
@@ -1917,12 +1982,26 @@
                 autoResultData: null
             };
 
+            if (firebaseConfigured() && !isFirebaseReady) {
+                showToast('جاري الاتصال بخدمة الغرف...', 'info');
+                await ensureFirebase(8000);
+            }
+
             setupOnlineLobbyUI(rawCode);
-            await persistState(true);
-            listenToOnlineRoom(rawCode);
             showScreen('lobby');
             showToast(`تم إنشاء الغرفة "${rawCode}"! اختر اللعب الفردي أو انتظر انضمام فريقك.`, 'success');
-        };
+            persistState(true);
+            try {
+                listenToOnlineRoom(rawCode);
+            } catch (err) {
+                reportError('متابعة الغرفة', err);
+            }
+            if (!isFirebaseReady) {
+                showToast(firebaseConfigured()
+                    ? 'تعذّر الاتصال بخدمة الغرف الآن. الغرفة تعمل على هذا الجهاز فقط، وستُزامن عندما يعود الاتصال.'
+                    : 'لم تُعدّ خدمة الغرف، فالغرفة تعمل على هذا الجهاز فقط.', 'warning');
+            }
+        });
 
         window.setRoomPlayStyle = async (style) => {
             if (gameState.mode === 'online' && !isHost()) return;
@@ -1941,7 +2020,7 @@
             document.getElementById('join-player-name').focus();
         };
 
-        window.joinOnlineRoom = async () => {
+        window.joinOnlineRoom = guard('joinOnlineRoom', async () => {
             const name = document.getElementById('join-player-name').value.trim();
             const code = document.getElementById('join-room-code').value.trim().toUpperCase().replace(/[^A-Z0-9\u0600-\u06FF]/g, '');
 
@@ -2012,16 +2091,24 @@
             localStorage.setItem('tahadi_device_player_id', myDevicePlayerId);
             localStorage.setItem('tahadi_device_player_name', myDevicePlayerName);
 
-            setupOnlineLobbyUI(code);
-            await persistState(true);
-            listenToOnlineRoom(code);
+            if (firebaseConfigured() && !isFirebaseReady) {
+                showToast('جاري الاتصال بخدمة الغرف...', 'info');
+                await ensureFirebase(8000);
+            }
 
+            setupOnlineLobbyUI(code);
             if (gameState.phase && gameState.phase !== 'lobby') {
                 showScreen('game');
             } else {
                 showScreen('lobby');
             }
-        };
+            persistState(true);
+            try {
+                listenToOnlineRoom(code);
+            } catch (err) {
+                reportError('متابعة الغرفة', err);
+            }
+        });
 
         function setupOnlineLobbyUI(code) {
             if (gameState.mode !== 'online') return;
@@ -2191,7 +2278,7 @@
             });
         }
 
-        window.handleAddPlayer = async (e) => {
+        window.handleAddPlayer = guard('handleAddPlayer', async (e) => {
             e.preventDefault();
             if (gameState.mode === 'online') return;
             const input = document.getElementById('new-player-input');
@@ -2210,7 +2297,7 @@
             input.value = '';
             renderLobbyPlayers();
             await persistState(true);
-        };
+        });
 
         window.setQuickPlayerCount = async (count) => {
             if (gameState.mode === 'online') return;
@@ -2309,7 +2396,7 @@
         // ==========================================
         // 8. GAMEPLAY: WHEEL, 3 CHOICES & TEAM AUTHORING
         // ==========================================
-        window.startGame = async () => {
+        window.startGame = guard('startGame', async () => {
             if (gameState.mode === 'online' && !isHost()) return;
             if (gameState.mode === 'online' && gameState.roomPlayStyle === 'team' && gameState.players.length < 2) {
                 showToast('في وضع الفريق يجب انتظار انضمام لاعب ثانٍ على الأقل!', 'warning');
@@ -2341,7 +2428,7 @@
 
             await persistState(true);
             showScreen('game');
-        };
+        });
 
         function getLevelPointsConfig(lvl) {
             if (lvl === 1) return { label: 'المرحلة 1: البداية', win: 10, lose: 5, cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
@@ -2490,7 +2577,7 @@
             });
         }
 
-        window.spinWheel = async () => {
+        window.spinWheel = guard('spinWheel', async () => {
             if (gameState.isSpinning || gameState.players.length === 0) return;
             if (gameState.mode === 'online' && !isHost()) return;
 
@@ -2536,7 +2623,7 @@
                 await persistState(true);
                 renderGameUI();
             }, 3300);
-        };
+        });
 
         // Option 1 & 2: Pick Question or Challenge
         function drawCardForTurn(type, isSkip = false) {
@@ -2567,7 +2654,7 @@
             gameState.resultAt = null;
         }
 
-        window.pickCardType = async (type) => {
+        window.pickCardType = guard('pickCardType', async (type) => {
             if (!isMyTurn() || gameState.phase !== 'choice' || gameState.requestCard) return;
             playPopSound();
             if (isHost()) {
@@ -2580,12 +2667,12 @@
                 showToast('تم اختيار نوع البطاقة، جاري سحبها...', 'info');
                 renderGameUI();
             }
-        };
+        });
 
         // Option 3: Team Custom Question / Challenge via Mini-Wheel
         let teamAuthorMode = 'question';
 
-        window.pickTeamCardType = async () => {
+        window.pickTeamCardType = guard('pickTeamCardType', async () => {
             if (!isMyTurn()) return;
             const teammates = gameState.players.filter(p => p.id !== gameState.currentPlayerId);
             if (teammates.length === 0) {
@@ -2628,7 +2715,7 @@
                 await persistState(true);
                 renderTeamAuthorUI();
             }, 2350);
-        };
+        });
 
         function renderTeamAuthorUI() {
             const teammates = gameState.players.filter(p => p.id !== gameState.currentPlayerId);
@@ -2701,7 +2788,7 @@
             }
         };
 
-        window.submitTeamCustomCard = async () => {
+        window.submitTeamCustomCard = guard('submitTeamCustomCard', async () => {
             if (gameState.phase !== 'team_author') return;
             if (gameState.mode === 'online' && gameState.teamAuthorId !== myDevicePlayerId) {
                 showToast('الكاتب المختار فقط يرسل السؤال', 'warning');
@@ -2766,7 +2853,7 @@
 
             await persistState(true);
             renderGameUI();
-        };
+        });
 
         function adoptTeamCard(card) {
             rememberAnswer(card);
@@ -2962,7 +3049,7 @@
             }
         }
 
-        window.selectMultipleChoiceAuto = async (selectedOpt) => {
+        window.selectMultipleChoiceAuto = guard('selectMultipleChoiceAuto', async (selectedOpt) => {
             if (!isMyTurn() || gameState.answerRevealed || gameState.pendingChoice) return;
             stopCardTimer();
             if (isHost()) {
@@ -2974,7 +3061,7 @@
                 await persistState(true);
                 renderActiveCard();
             }
-        };
+        });
 
         function applySkipResult() {
             const cfg = getLevelPointsConfig(gameState.level);
@@ -3065,7 +3152,7 @@
             showToast('تم حذف إجابتين خاطئتين! ✂️', 'info');
         }
 
-        window.submitRemoteResponse = async (completed) => {
+        window.submitRemoteResponse = guard('submitRemoteResponse', async (completed) => {
             if (!isMyTurn() || gameState.answerRevealed || gameState.pendingVerdict || gameState.pendingAnswer || gameState.pendingChoice) return;
             const inputEl = document.getElementById('remote-answer-input');
             const text = (inputEl.value || '').trim();
@@ -3103,9 +3190,9 @@
                 renderActiveCard();
                 if (isHost()) { applySkipResult(); await persistState(true); renderActiveCard(); }
             }
-        };
+        });
 
-        window.castVerdict = async (accept) => {
+        window.castVerdict = guard('castVerdict', async (accept) => {
             const pv = gameState.pendingVerdict;
             if (!pv || gameState.answerRevealed) return;
             if (gameState.mode === 'online' && pv.byId === myDevicePlayerId) {
@@ -3121,9 +3208,9 @@
             applyVerdict(!!accept, 'حكم الفريق');
             await persistState(true);
             renderActiveCard();
-        };
+        });
 
-        window.useLifeline = async (type) => {
+        window.useLifeline = guard('useLifeline', async (type) => {
             if (!isMyTurn() || gameState.answerRevealed || gameState.pendingVerdict || gameState.pendingChoice) return;
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             if (!player || player.lifelines[type] <= 0) return;
@@ -3165,7 +3252,7 @@
                     showToast('جاري تبديل البطاقة...', 'info');
                 }
             }
-        };
+        });
 
         async function advanceTurnAutomatically() {
             if (!isHost()) return;
@@ -3223,12 +3310,12 @@
             renderGameUI();
         }
 
-        window.startTurnAfterHandoff = async () => {
+        window.startTurnAfterHandoff = guard('startTurnAfterHandoff', async () => {
             if (!isHost()) return;
             gameState.phase = 'choice';
             await persistState(true);
             renderGameUI();
-        };
+        });
 
         // ==========================================
         // 9. LEADERBOARD & CELEBRATION
@@ -3336,7 +3423,7 @@
             else wrap.classList.add('hidden');
         };
 
-        window.saveCustomContent = async () => {
+        window.saveCustomContent = guard('saveCustomContent', async () => {
             const type = document.getElementById('custom-type').value;
             const level = parseInt(document.getElementById('custom-level').value);
             const text = document.getElementById('custom-text').value.trim();
@@ -3365,9 +3452,9 @@
             await persistState(true);
             closeModal();
             showToast('تمت إضافة البطاقة المخصصة إلى الموسوعة! 🎉', 'success');
-        };
+        });
 
-        window.startNewSessionKeepPlayers = async () => {
+        window.startNewSessionKeepPlayers = guard('startNewSessionKeepPlayers', async () => {
             if (gameState.mode === 'online' && !isHost()) {
                 showToast('منشئ الغرفة فقط يمكنه بدء جولة جديدة!', 'warning');
                 return;
@@ -3396,7 +3483,7 @@
 
             await persistState(true);
             showScreen('game');
-        };
+        });
 
         window.confirmLeaveGame = () => {
             if (getActiveScreen() === 'home') return;
@@ -3465,6 +3552,7 @@
         // ==========================================
         // 11. INITIALIZATION ON WINDOW LOAD
         // ==========================================
+        window.__tahadiBooted = true;
         window.addEventListener('load', async () => {
             updateBankCounterUI();
             await initFirebase();
@@ -3490,6 +3578,24 @@
                 showToast('ملاحظة: الغرف بين الأجهزة تحتاج إعداد Firebase في أعلى الملف. الآن تعمل على هذا الجهاز فقط.', 'warning');
             }
         });
+    </script>
+    <script>
+        // لو لم تعمل وحدة اللعبة (متصفح قديم أو حجب للملفات)، تظهر رسالة بدل أزرار ميتة
+        setTimeout(function () {
+            if (window.__tahadiBooted) return;
+            var box = document.getElementById('boot-error');
+            var detail = document.getElementById('boot-error-detail');
+            if (detail) detail.textContent = 'لم تبدأ وحدة الجافاسكربت.';
+            if (box) box.classList.remove('hidden');
+        }, 5000);
+        window.addEventListener('error', function (e) {
+            var box = document.getElementById('boot-error');
+            var detail = document.getElementById('boot-error-detail');
+            if (box && !window.__tahadiBooted) {
+                if (detail) detail.textContent = (e && e.message) ? e.message : '';
+                box.classList.remove('hidden');
+            }
+        }, true);
     </script>
 </body>
 </html>
