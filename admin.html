@@ -99,22 +99,22 @@
                     <h3 class="text-xs font-black text-slate-200">استيراد بطاقات دفعة واحدة</h3>
                     <p class="text-[11px] text-slate-400 leading-relaxed">
                         كل بطاقة في سطر، والحقول بينها شرطة <span class="mono">/</span>:
-                        <span class="text-slate-200 font-bold">النوع / النص / الجواب</span>
+                        <span class="text-slate-200 font-bold">النوع / النص / الجواب / الخيارات</span>
                         <span class="text-slate-500">(والخط <span class="mono">|</span> شغال بدالها)</span>
                     </p>
                     <ul class="text-[11px] text-slate-400 leading-relaxed list-disc pr-4 space-y-0.5">
                         <li>النوع: <span class="font-bold text-slate-200">سؤال</span> أو <span class="font-bold text-slate-200">تحدي</span></li>
                         <li>التحدي حقلين بس: النوع والنص، من غير جواب</li>
-                        <li>الجواب في السؤال اختياري، ولو سيبته فاضي المنشئ بيحكم بنفسه</li>
-                        <li>المستوى بيبقى 1 والتصنيف «عام» افتراضياً</li>
-                        <li>لو عايز تحدد المستوى والتصنيف، زوّدهم في آخر السطر بالشكل ده: <span class="mono text-slate-300">النوع / النص / الجواب / 2 / جغرافيا</span> (وفي التحدي سيب الجواب فاضي)</li>
-                        <li>سطر مفيهوش نص بطاقة بيترفض</li>
+                        <li>سؤال بجواب بس = بطاقة كتابة، اللاعب بيكتب والجواب بيتقارن</li>
+                        <li>حقل رابع = خيارات متعددة، مفصولة بفاصلة <span class="mono">،</span> أو <span class="mono">,</span> (من 2 لـ 4 خيارات) واللاعب بيختار</li>
+                        <li>الجواب بيتضاف للخيارات تلقائياً لو مش مكتوب فيها</li>
+                        <li>كل البطاقات المستوردة مستوى 1 وتصنيف «عام»</li>
+                        <li>سطر مفيهوش نص بطاقة، أو خيارات من غير جواب، بيترفض</li>
                         <li class="text-amber-300/90">الشرطة الملزوقة جوه النص زي <span class="mono">1/2</span> مالهاش مشكلة. لكن لو النص فيه شرطة بمسافات حواليها (<span class="mono">أ / ب</span>) اكتب «أو» بدالها</li>
                     </ul>
-                    <pre id="import-example" class="code-block text-[10px] leading-relaxed bg-[#0B0F19] border border-[#2A3550] rounded-xl p-2.5 overflow-x-auto whitespace-pre-wrap text-slate-300">سؤال / ما هي أطول سلسلة جبال في العالم؟ / الأنديز
-تحدي / قلد صوت حيوان لمدة ١٠ ثواني
-سؤال / كم عدد أيام السنة الهجرية؟ / 354 / 2 / دين
-تحدي / اذكر ٣ أسماء أولاد بحرف الميم / / 3 / حركة</pre>
+                    <pre id="import-example" class="code-block text-[10px] leading-relaxed bg-[#0B0F19] border border-[#2A3550] rounded-xl p-2.5 overflow-x-auto whitespace-pre-wrap text-slate-300">سؤال / أطول نهر في العالم؟ / النيل
+سؤال / أطول نهر في العالم؟ / النيل / النيل، الأمازون، المسيسيبي
+تحدي / قلد صوت حيوان لمدة ١٠ ثواني</pre>
                     <div class="flex flex-wrap gap-2">
                         <button onclick="fillExample()" class="btn chip px-3 py-2 rounded-xl text-[11px] font-bold border border-[#2A3550]">حط المثال في المربع</button>
                         <label class="btn chip px-3 py-2 rounded-xl text-[11px] font-bold border border-[#2A3550] cursor-pointer">
@@ -598,10 +598,9 @@
         // ==========================================
         // الاستيراد
         // ==========================================
-        const IMPORT_EXAMPLE = 'سؤال / ما هي أطول سلسلة جبال في العالم؟ / الأنديز\n' +
-            'تحدي / قلد صوت حيوان لمدة ١٠ ثواني\n' +
-            'سؤال / كم عدد أيام السنة الهجرية؟ / 354 / 2 / دين\n' +
-            'تحدي / اذكر ٣ أسماء أولاد بحرف الميم / / 3 / حركة';
+        const IMPORT_EXAMPLE = 'سؤال / أطول نهر في العالم؟ / النيل\n' +
+            'سؤال / أطول نهر في العالم؟ / النيل / النيل، الأمازون، المسيسيبي\n' +
+            'تحدي / قلد صوت حيوان لمدة ١٠ ثواني';
 
         window.fillExample = () => {
             document.getElementById('import-text').value = IMPORT_EXAMPLE;
@@ -660,50 +659,51 @@
                 else if (['تحدي', 'تحدى', 'ت'].includes(typeRaw)) type = 'challenge';
                 else { errors.push('سطر ' + ln + ': النوع لازم «سؤال» أو «تحدي»'); return; }
 
-                // الفاصل جوّه نص البطاقة ما بيكسرش السطر: بنلم الأجزاء الزايدة في النص
-                const isLevel = (v) => ['1', '2', '3'].includes(String(v == null ? '' : v).trim());
-                const looksNumeric = (v) => /^\d+$/.test(String(v == null ? '' : v).trim());
+                // الحقول: النوع / النص / الجواب / الخيارات (اختياري)
                 const joinSep = t.includes('/') ? ' / ' : ' | ';
-                let level = 1;
-                let category = 'عام';
                 let core = [];
-                if (n >= 5 && isLevel(parts[n - 2])) {
-                    level = Number(parts[n - 2]);
-                    category = parts[n - 1] || 'عام';
+                let optionsRaw = '';
+                if (n >= 5) {
+                    // فاصل جوّه النص: بنلم الأجزاء الوسطانية في النص، وآخر حقلين = الجواب والخيارات
                     core = parts.slice(1, n - 2);
-                } else if (n >= 5 && looksNumeric(parts[n - 2])) {
-                    errors.push('سطر ' + ln + ': المستوى لازم 1 أو 2 أو 3'); return;
-                } else if (n >= 4 && isLevel(parts[n - 1])) {
-                    level = Number(parts[n - 1]);
-                    core = parts.slice(1, n - 1);
-                } else if (n >= 4 && looksNumeric(parts[n - 1])) {
-                    errors.push('سطر ' + ln + ': المستوى لازم 1 أو 2 أو 3'); return;
-                } else if (type === 'challenge' && n === 4 && isLevel(parts[2])) {
-                    level = Number(parts[2]);
-                    category = parts[3] || 'عام';
-                    core = [parts[1]];
+                    core.push(parts[n - 2] || '');
+                    optionsRaw = parts[n - 1] || '';
+                } else if (n === 4) {
+                    core = [parts[1], parts[2]];
+                    optionsRaw = parts[3] || '';
                 } else {
                     core = parts.slice(1);
                 }
                 const text = core.length > 1 ? core.slice(0, core.length - 1).join(joinSep) : (core[0] || '');
                 const answer = core.length > 1 ? core[core.length - 1] : '';
-                const categoryRaw = category;
 
                 if (!text) { errors.push('سطر ' + ln + ': مفيش نص للبطاقة'); return; }
                 if (text.length < 4) { errors.push('سطر ' + ln + ': النص قصير (أقل من 4 حروف)'); return; }
                 if (text.length > 180) { errors.push('سطر ' + ln + ': النص أطول من 180 حرف'); return; }
                 if (answer.length > 60) { errors.push('سطر ' + ln + ': الجواب أطول من 60 حرف'); return; }
-                const bad = findBanned(text + ' ' + answer);
+
+                // الخيارات للسؤال بس، مفصولة بفاصلة عربية أو إنجليزية
+                let options = [];
+                if (type === 'question' && optionsRaw) {
+                    options = String(optionsRaw).split(/[،,]/).map(o => o.trim()).filter(Boolean);
+                    options = options.filter((o, idx) => options.findIndex(x => normalizeArabic(x) === normalizeArabic(o)) === idx).slice(0, 4);
+                    if (!answer) { errors.push('سطر ' + ln + ': الخيارات محتاجة جواب'); return; }
+                    if (options.length < 2) { errors.push('سطر ' + ln + ': الخيارات لازم اتنين على الأقل'); return; }
+                    if (options.some(o => o.length > 60)) { errors.push('سطر ' + ln + ': خيار أطول من 60 حرف'); return; }
+                    if (!options.some(o => normalizeArabic(o) === normalizeArabic(answer))) {
+                        if (options.length < 4) options.push(answer);
+                        else options[options.length - 1] = answer;
+                    }
+                }
+
+                const bad = findBanned(text + ' ' + answer + ' ' + options.join(' '));
                 if (bad) { errors.push('سطر ' + ln + ': فيها كلمة ممنوعة (' + bad + ')'); return; }
                 const norm = normalizeArabic(text);
                 if (seen.has(norm)) { errors.push('سطر ' + ln + ': مكررة'); return; }
                 seen.add(norm);
-                items.push({
-                    type, text,
-                    answer: type === 'question' ? answer : '',
-                    level,
-                    category: (categoryRaw || 'عام').slice(0, 40)
-                });
+                const item = { type, text, answer: type === 'question' ? answer : '', level: 1, category: 'عام' };
+                if (options.length >= 2) item.options = options;
+                items.push(item);
             });
             return { items, errors };
         }

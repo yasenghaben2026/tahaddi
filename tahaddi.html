@@ -108,6 +108,10 @@
     </div>
 
     <!-- Toast Notification Container -->
+    <button id="btn-new-session" onclick="confirmNewSession()" class="hidden fixed bottom-4 left-4 z-40 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black shadow-xl btn-press">
+        <i class="fas fa-rotate-left ml-1"></i> جلسة جديدة
+    </button>
+
     <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
 
     <!-- Custom Modal Container -->
@@ -327,6 +331,8 @@
         <!-- SCREEN 2: LOBBY / SOLO VS TEAM FAIRNESS    -->
         <!-- ========================================== -->
         <section id="screen-lobby" class="hidden space-y-5 card-pop">
+
+            <p id="old-room-note" class="hidden text-[11px] text-amber-300 text-center bg-amber-500/10 border border-amber-500/30 rounded-xl px-3 py-2"></p>
 
             <!-- Room Play Style Selector (For Host in Online Mode to ensure fair results) -->
             <div id="room-style-selector-card" class="hidden glass-card rounded-3xl p-5 border border-amber-500/40 bg-gradient-to-br from-slate-900 to-indigo-950/50 space-y-4">
@@ -774,13 +780,17 @@
                             </div>
                         </div>
 
-                        <!-- Verdict Panel: the rest of the team grades an open challenge -->
-                        <div id="verdict-panel" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-3">
-                            <p id="verdict-prompt" class="text-xs font-bold text-amber-200 text-center">هل الإجابة مستوفية للمطلوب؟</p>
-                            <div class="flex gap-2">
-                                <button onclick="castVerdict(true)" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black btn-press">قبول (+<span class="auto-win-pts">10</span>)</button>
-                                <button onclick="castVerdict(false)" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black btn-press">رفض (-<span class="auto-lose-pts">5</span>)</button>
+                        <!-- Verdict Panel: تصويت الفريق على الإجابة، والأغلبية بتحكم -->
+                        <div id="verdict-panel" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-2.5">
+                            <p id="verdict-prompt" class="text-xs font-bold text-amber-200 text-center">هل إجابة اللاعب صح؟</p>
+                            <p id="verdict-tally" class="text-[11px] text-slate-300 text-center"></p>
+                            <div id="verdict-actions" class="hidden">
+                                <div class="flex gap-2">
+                                    <button data-vote="yes" onclick="castVerdict(true)" class="flex-1 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black btn-press">الإجابة صح</button>
+                                    <button data-vote="no" onclick="castVerdict(false)" class="flex-1 py-2.5 rounded-xl bg-rose-600 hover:bg-rose-500 text-white text-xs font-black btn-press">الإجابة غلط</button>
+                                </div>
                             </div>
+                            <div id="verdict-local-voters" class="space-y-1.5"></div>
                             <p id="verdict-timer" class="text-[11px] text-slate-400 text-center"></p>
                         </div>
 
@@ -1348,10 +1358,31 @@
                         category: (typeof c.category === 'string' && c.category.trim()) ? c.category.trim().slice(0, 40) : 'عام',
                         text: c.text.trim().slice(0, 180),
                         answer: (typeof c.answer === 'string') ? c.answer.trim().slice(0, 60) : '',
+                        options: Array.isArray(c.options)
+                            ? c.options.filter(o => typeof o === 'string' && o.trim()).map(o => o.trim().slice(0, 60)).slice(0, 4)
+                            : [],
                         hint: (typeof c.hint === 'string' && c.hint.trim()) ? c.hint.trim().slice(0, 90) : 'فكر جيداً قبل الإجابة!'
                     }))
                 : [];
             return { hiddenIds, cardEdits, extraCards };
+        }
+
+        // خيارات البطاقة المستوردة: تنظيف وتكرار وإضافة الجواب لو مش موجود
+        function normalizeExtraOptions(list, answer) {
+            const out = [];
+            (Array.isArray(list) ? list : []).forEach(o => {
+                if (typeof o !== 'string') return;
+                const v = o.trim().slice(0, 60);
+                if (!v) return;
+                if (out.some(x => normalizeArabic(x) === normalizeArabic(v))) return;
+                if (out.length < 4) out.push(v);
+            });
+            const ans = String(answer || '').trim().slice(0, 60);
+            if (ans && !out.some(x => normalizeArabic(x) === normalizeArabic(ans))) {
+                if (out.length < 4) out.push(ans);
+                else out[out.length - 1] = ans;
+            }
+            return out;
         }
 
         // يطبّق الإعدادات على البنك الأساسي، ومن غير إعدادات يفضل البنك الأصلي زي ما هو
@@ -1369,18 +1400,23 @@
             }).filter(Boolean);
             const buildExtras = (type) => cfg.extraCards
                 .filter(x => x.type === type && !hidden.has(x.id))
-                .map(x => ({
-                    id: x.id,
-                    level: x.level,
-                    category: x.category,
-                    text: x.text,
-                    options: null,
-                    answer: (type === 'question' && x.answer) ? x.answer : 'إجابة مفتوحة',
-                    hint: x.hint,
-                    validationRule: (type === 'question' && x.answer)
-                        ? { type: 'exact', expected: x.answer }
-                        : { type: 'words', minCount: 3 }
-                }));
+                .map(x => {
+                    const answer = (type === 'question' && x.answer) ? x.answer : '';
+                    const opts = (type === 'question') ? normalizeExtraOptions(x.options, answer) : [];
+                    const isChoice = opts.length >= 2 && !!answer;
+                    return {
+                        id: x.id,
+                        level: x.level,
+                        category: x.category,
+                        text: x.text,
+                        options: isChoice ? opts : null,
+                        answer: answer || 'إجابة مفتوحة',
+                        hint: x.hint,
+                        validationRule: isChoice
+                            ? null
+                            : (answer ? { type: 'exact', expected: answer } : { type: 'words', minCount: 3 })
+                    };
+                });
             const nextQ = rebuildBase(BANK_BASE_Q).concat(buildExtras('question'));
             const nextC = rebuildBase(BANK_BASE_C).concat(buildExtras('challenge'));
             BUILTIN_QUESTIONS.length = 0;
@@ -1720,6 +1756,7 @@
             roomPlayStyle: 'team', // 'solo' or 'team'
             roomCode: null,
             hostId: null,
+            hostEpoch: 0,
             players: [],
             level: 1,
             roundInLevel: 1,
@@ -1988,6 +2025,96 @@
             return gameState.hostId === myDevicePlayerId;
         }
 
+        // ===== تصويت الفريق على الإجابات اللي محتاجة حكم =====
+        const VOTE_MS = 20000;
+
+        function eligibleVoters(pv) {
+            if (!pv) return [];
+            const left = gameState.leftIds || [];
+            return (gameState.players || []).filter(p => p && p.id && p.id !== pv.byId && !left.includes(p.id));
+        }
+
+        function voteTally() {
+            const votes = gameState.verdictVotes || {};
+            let yes = 0, no = 0;
+            Object.keys(votes).forEach(k => {
+                if (votes[k] === 'yes') yes++;
+                else if (votes[k] === 'no') no++;
+            });
+            return { yes, no, total: yes + no };
+        }
+
+        function voteOutcome() {
+            const t = voteTally();
+            if (!t.total) return 'none';
+            if (t.yes > t.no) return 'accept';
+            if (t.no > t.yes) return 'reject';
+            return 'tie';
+        }
+
+        function voteSummaryText(pv) {
+            const t = voteTally();
+            const elig = eligibleVoters(pv);
+            return `صوّت ${t.total} من ${elig.length} • صح ${t.yes} • غلط ${t.no}`;
+        }
+
+        // المنشئ لازم يحكم بنفسه؟ (تعادل، أو محدش صوّت خالص)
+        function hostMustBreakVote(pv) {
+            if (!pv || gameState.answerRevealed) return false;
+            const t = voteTally();
+            const outcome = voteOutcome();
+            const deadlinePassed = pv.deadline ? Date.now() > pv.deadline : false;
+            if (outcome === 'tie') return pv.byId !== gameState.hostId;
+            if (outcome === 'none') return deadlinePassed;
+            return false;
+        }
+
+        // الحسم: الأغلبية بتحكم، والتعادل بيرجع للمنشئ، ومحدش صوّت → المنشئ
+        async function maybeFinalizeVote() {
+            const pv = gameState.pendingVerdict;
+            if (!pv || gameState.answerRevealed) return false;
+            const elig = eligibleVoters(pv);
+            const t = voteTally();
+            const deadlinePassed = pv.deadline ? Date.now() > pv.deadline : false;
+            const everyoneVoted = elig.length ? t.total >= elig.length : true;
+            if (!everyoneVoted && !deadlinePassed) return false;
+
+            if (!elig.length) {
+                applyVerdict(true, 'مفيش حد تاني يصوّت، اعتُمدت الإجابة');
+                return true;
+            }
+            const outcome = voteOutcome();
+            if (outcome === 'accept') {
+                applyVerdict(true, `تصويت الفريق: ${t.yes} صح مقابل ${t.no} غلط`);
+                return true;
+            }
+            if (outcome === 'reject') {
+                applyVerdict(false, `تصويت الفريق: ${t.no} غلط مقابل ${t.yes} صح`);
+                return true;
+            }
+            if (outcome === 'tie' && pv.byId === gameState.hostId) {
+                applyVerdict(false, 'تعادل الأصوات، والمنشئ هو اللي جاوب فمش بيحكم لنفسه');
+                return true;
+            }
+            // تعادل (والمنشئ مش هو اللي جاوب) أو محدش صوّت → المنشئ يحكم من اللوحة
+            return false;
+        }
+
+        // تحديث عدّاد التصويت كل ثانية على كل الأجهزة
+        setInterval(() => {
+            if (gameState.pendingVerdict && !gameState.answerRevealed) renderVerdictPanel();
+        }, 1000);
+
+        function safeVoteMap(raw) {
+            const out = {};
+            if (!raw || typeof raw !== 'object') return out;
+            Object.keys(raw).slice(0, 40).forEach(k => {
+                const v = raw[k];
+                if (v === 'yes' || v === 'no') out[safeStr(k, 60)] = v;
+            });
+            return out;
+        }
+
         // ما يُكتب في السحابة: الحالة بلا أي إجابة صحيحة وبلا أسرار
         function stripCardSecrets(card) {
             if (!card || typeof card !== 'object') return card;
@@ -2160,6 +2287,8 @@
                 name,
                 score: safeNum(raw.score, -100000, 100000, 0),
                 missed: safeNum(raw.missed, 0, 999, 0),
+                away: !!raw.away,
+                awayAt: safeNum(raw.awayAt, 0, 4102444800000, 0),
                 lifelines: {
                     hint: safeNum(l.hint, 0, 9, 1),
                     '5050': safeNum(l['5050'], 0, 9, 1),
@@ -2271,12 +2400,28 @@
 
             const ids = new Set(players.map(p => p.id));
             const remoteHost = safeStr(remote.hostId, 60);
+            const remoteEpoch = safeNum(remote.hostEpoch, 0, 1000000, 0);
+            const remoteBeat = safeNum(remote.hostBeatAt, 0, 4102444800000, 0);
+            const localBeat = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
             let hostId = gameState.hostId;
-            if (hostHere) {
+            let hostEpoch = safeNum(gameState.hostEpoch, 0, 1000000, 0);
+            // رقم جلسة القيادة: أعلى رقم يكسب، فالمنشئ القديم يسلّم القيادة بدل ما يتشبث بيها
+            let takeRemote = false;
+            if (remoteHost && ids.has(remoteHost) && remoteHost !== gameState.hostId) {
+                if (remoteEpoch > hostEpoch) takeRemote = true;
+                else if (remoteEpoch === hostEpoch && remoteEpoch > 0 && remoteBeat > localBeat) takeRemote = true;
+            }
+            if (takeRemote) {
+                hostId = remoteHost;
+                hostEpoch = remoteEpoch;
+            } else if (hostHere) {
                 if (!ids.has(hostId)) hostId = ids.has(remoteHost) ? remoteHost : (players[0] ? players[0].id : null);
             } else if (remoteHost && ids.has(remoteHost)) {
                 // تغيير المنشئ مقبول فقط إذا كان المنشئ السابق خرج فعلاً من الغرفة
                 if (remoteHost === hostId || !ids.has(hostId)) hostId = remoteHost;
+            }
+            if (gameState.hostId === myDevicePlayerId && hostId !== myDevicePlayerId && gameState.mode === 'online') {
+                window.__hostYielded = true;
             }
 
             // مجموعة البطاقات المستخدمة في الغرفة تُقرأ من مستند الغرفة وحده، بلا دمج مع الجهاز
@@ -2292,6 +2437,7 @@
                 roomPlayStyle: remote.roomPlayStyle === 'solo' ? 'solo' : 'team',
                 players,
                 hostId,
+                hostEpoch,
                 level: safeNum(remote.level, 1, 3, 1),
                 roundInLevel: safeNum(remote.roundInLevel, 1, 200, 1),
                 roundsPerLevel: safeNum(remote.roundsPerLevel, 1, 50, 8),
@@ -2318,7 +2464,14 @@
                     : [],
                 submittedResponse: typeof remote.submittedResponse === 'string' ? safeStr(remote.submittedResponse, 400) : null,
                 autoResultData: safeResult(remote.autoResultData),
-                pendingVerdict: safeTextPending(remote.pendingVerdict),
+                pendingVerdict: (function () {
+                    const pv = safeTextPending(remote.pendingVerdict);
+                    if (!pv) return null;
+                    pv.deadline = safeNum(remote.pendingVerdict && remote.pendingVerdict.deadline, 0, 4102444800000, 0);
+                    return pv;
+                })(),
+                verdictVotes: safeVoteMap(remote.verdictVotes),
+                hostBeatAt: safeNum(remote.hostBeatAt, 0, 4102444800000, 0),
                 pendingAnswer: safeTextPending(remote.pendingAnswer),
                 pendingChoice: (remote.pendingChoice && typeof remote.pendingChoice === 'object')
                     ? {
@@ -2448,11 +2601,6 @@
                 persistState(true); renderActiveCard();
                 return;
             }
-            if (remote.verdictVote && gameState.pendingVerdict && !gameState.answerRevealed) {
-                applyVerdict(!!remote.verdictVote.accept, 'حكم الفريق');
-                persistState(true); renderActiveCard();
-                return;
-            }
             if (remote.request5050 && !gameState.answerRevealed) {
                 applyFiftyFifty();
                 persistState(true); renderActiveCard();
@@ -2477,6 +2625,12 @@
             const now = Date.now();
             const activePhases = ['wheel', 'choice', 'team_author', 'card', 'handoff'];
 
+            if (window.__hostYielded) {
+                window.__hostYielded = false;
+                showToast('القيادة اتنقلت لجهاز تاني بعد ما وقف نبض غرفتك، خليك مكمّل معاهم عادي.', 'warning');
+                renderGameUI();
+            }
+
             if (!isHost()) {
                 // لو غاب منشئ الغرفة، أول لاعب حاضر يتولى القيادة بدل ما تتجمد الغرفة
                 if (gameState.mode !== 'online' || !gameState.roomCode) return;
@@ -2488,12 +2642,36 @@
                 const stalled = gameState.phase === 'card'
                     ? (gameState.cardDeadline && now - clockSkew > gameState.cardDeadline + 25000)
                     : (gameState.choiceDeadline && now - clockSkew > gameState.choiceDeadline + 25000);
-                if ((hostGone || stalled) && firstPresent && firstPresent.id === myDevicePlayerId) {
+                // نبض المنشئ: لو وقف دقيقتين، أول لاعب حاضر بياخد المنشئية
+                const beat = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
+                const beatStale = beat > 0 && (now - beat) > 120000;
+                if ((hostGone || stalled || beatStale) && firstPresent && firstPresent.id === myDevicePlayerId) {
                     gameState.hostId = myDevicePlayerId;
+                    gameState.hostEpoch = safeNum(gameState.hostEpoch, 0, 1000000, 0) + 1;
+                    gameState.hostBeatAt = now;
                     await persistState(true);
-                    showToast('انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.', 'warning');
+                    showToast(beatStale && !hostGone
+                        ? 'منشئ الغرفة اختفى من دقيقتين، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.'
+                        : 'انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.', 'warning');
                     renderGameUI();
                 }
+                return;
+            }
+
+            // نبض المنشئ كل ١٠ ثواني، والغياب دقيقتين بينقل المنشئية لأول لاعب حاضر
+            if (gameState.mode === 'online' && gameState.roomCode) {
+                if (!gameState.hostBeatAt || now - gameState.hostBeatAt > 10000) {
+                    gameState.hostBeatAt = now;
+                    persistState(true);
+                }
+            }
+
+            // دور لاعب غايب بيتخطى على طول
+            const curP = (gameState.players || []).find(p => p.id === gameState.currentPlayerId);
+            if (curP && curP.away && (gameState.phase === 'choice' || gameState.phase === 'team_author')) {
+                await advanceTurnAutomatically();
+                await persistState(true);
+                renderGameUI();
                 return;
             }
 
@@ -2520,11 +2698,12 @@
                 if (gameState.resultAt && now - gameState.resultAt > 2600) await advanceTurnAutomatically();
                 return;
             }
-            if (gameState.pendingVerdict && gameState.verdictDeadline && now > gameState.verdictDeadline) {
-                applyVerdict(true, 'لم يحكم أحد، اعتُمدت الإجابة تلقائياً');
-                await persistState(true);
-                renderActiveCard();
-                return;
+            if (gameState.pendingVerdict && !gameState.answerRevealed) {
+                if (await maybeFinalizeVote()) {
+                    await persistState(true);
+                    renderActiveCard();
+                    return;
+                }
             }
             const cardEnd = gameState.graceUntil && gameState.graceUntil > gameState.cardDeadline
                 ? gameState.graceUntil
@@ -2728,6 +2907,19 @@
             } else {
                 body = '<p>هترجع لصفحة شلة الرئيسية، وهتتشال من الغرفة لو كنت فيها.</p>';
             }
+            if (inRoom) {
+                body = '<p class="mb-2">لو خرجت دلوقتي، تقدر تحتفظ بمكانك ونقاطك وترجع بنفس الجهاز.</p>'
+                    + '<p class="text-xs text-slate-400">«احتفظ بمكاني»: مقعدك ونقاطك بيفضلوا في الغرفة، ودورك بيتخطى لحد ما ترجع.</p>'
+                    + '<p class="text-xs text-slate-400">«غادر نهائياً»: مقعدك بيتشال من الغرفة، ولو رجعت بتبدأ من صفر.</p>';
+                openModal(
+                    '<i class="fas fa-arrow-right-from-bracket text-rose-300"></i> ' + title,
+                    body,
+                    `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">البقاء</button>
+                     <button onclick="leaveKeepSeat()" class="px-4 py-2 rounded-xl bg-emerald-600 text-white text-xs font-extrabold">احتفظ بمكاني</button>
+                     <button onclick="closeModal(); leaveRoomNow();" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">غادر نهائياً</button>`
+                );
+                return;
+            }
             openModal(
                 '<i class="fas fa-arrow-right-from-bracket text-rose-300"></i> ' + title,
                 body,
@@ -2735,6 +2927,109 @@
                  <button onclick="closeModal(); leaveRoomNow();" class="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">${live ? 'نعم، اخرج' : 'اخرج'}</button>`
             );
         };
+
+        // المغادرة مع الاحتفاظ بالمقعد: اللاعب بيفضل في الغرفة بعلامة «غايب» ونقاطه محفوظة
+        window.leaveKeepSeat = async () => {
+            closeModal();
+            stopCardTimer();
+            try {
+                if (gameState.mode === 'online' && gameState.roomCode) {
+                    const me = (gameState.players || []).find(p => p.id === myDevicePlayerId);
+                    if (me) { me.away = true; me.awayAt = Date.now(); }
+                    await persistState(true);
+                    await new Promise(r => setTimeout(r, 350));
+                }
+            } catch (e) { /* ignore */ }
+            if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
+            if (storageHandler) { window.removeEventListener('storage', storageHandler); storageHandler = null; }
+            localStorage.removeItem('tahadi_alshilla_save');
+            goToHub();
+        };
+
+        // ===== جلسة جديدة بنفس الكود ونفس اللاعبين =====
+        function humanizeAgo(ms) {
+            const diff = Date.now() - ms;
+            const mins = Math.floor(diff / 60000);
+            if (mins < 60) return 'قبل ' + Math.max(1, mins) + ' دقيقة';
+            const hours = Math.floor(mins / 60);
+            if (hours === 1) return 'قبل ساعة';
+            if (hours === 2) return 'قبل ساعتين';
+            if (hours <= 10) return 'قبل ' + hours + ' ساعات';
+            if (hours < 24) return 'قبل ' + hours + ' ساعة';
+            const days = Math.floor(hours / 24);
+            if (days === 1) return 'قبل يوم';
+            if (days === 2) return 'قبل يومين';
+            if (days <= 10) return 'قبل ' + days + ' أيام';
+            if (days < 30) return 'قبل ' + days + ' يوم';
+            const months = Math.floor(days / 30);
+            if (months === 1) return 'قبل شهر';
+            if (months === 2) return 'قبل شهرين';
+            if (months <= 10) return 'قبل ' + months + ' أشهر';
+            return 'قبل ' + months + ' شهر';
+        }
+
+        window.confirmNewSession = () => {
+            if (!isHost()) { showToast('جلسة جديدة للمنشئ بس', 'warning'); return; }
+            if (!(gameState.mode === 'online' && gameState.roomCode)) return;
+            openModal(
+                '<i class="fas fa-rotate-left text-indigo-300"></i> جلسة جديدة',
+                '<p class="mb-2">هتبدأ جلسة جديدة في نفس الغرفة: النقاط والبطاقات المستخدمة والمستوى والجولات بيتصفّروا.</p>'
+                + '<p class="text-xs text-slate-400">الكود واللاعبين والبطاقات المخصصة بيفضلوا زي ما هم.</p>',
+                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">إلغاء</button>
+                 <button onclick="startNewSession()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">ابدأ جلسة جديدة</button>`
+            );
+        };
+
+        window.startNewSession = guard('startNewSession', async () => {
+            closeModal();
+            if (!isHost()) { showToast('جلسة جديدة للمنشئ بس', 'warning'); return; }
+            stopCardTimer();
+            gameState.players.forEach(p => {
+                p.score = 0;
+                p.missed = 0;
+                p.lifelines = { hint: 1, '5050': 1, skip: 1 };
+            });
+            gameState.usedCardIds = [];
+            gameState.level = 1;
+            gameState.roundInLevel = 1;
+            gameState.roundsPerLevel = gameState.roundsPerLevel || 8;
+            gameState.totalRoundsPlayed = 0;
+            gameState.wheelSpunForStart = false;
+            gameState.phase = 'lobby';
+            gameState.currentPlayerId = null;
+            gameState.currentPlayerIndex = 0;
+            gameState.currentCard = null;
+            gameState.cardDeadline = null;
+            gameState.choiceDeadline = null;
+            gameState.answerRevealed = false;
+            gameState.submittedResponse = null;
+            gameState.autoResultData = null;
+            gameState.pendingVerdict = null;
+            gameState.pendingAnswer = null;
+            gameState.pendingChoice = null;
+            gameState.pendingSkip = null;
+            gameState.verdictVotes = {};
+            gameState.extraTimeUsed = {};
+            gameState.extraTimeNotice = null;
+            gameState.graceUntil = null;
+            gameState.seenByPlayer = {};
+            gameState.deckResetNotice = 0;
+            gameState.hintRevealed = false;
+            gameState.eliminatedOptions = [];
+            gameState.exhausted = null;
+            gameState.restartIds = [];
+            gameState.addPromptBaseline = 0;
+            gameState.teamAuthorId = null;
+            gameState.teamAuthorName = null;
+            gameState.sessionStartedAt = Date.now();
+            gameState.hostBeatAt = Date.now();
+            gameState.oldRoomNotice = '';
+            await persistState(true);
+            showScreen('lobby');
+            setupOnlineLobbyUI(gameState.roomCode);
+            renderGameUI();
+            showToast('بدأت جلسة جديدة في نفس الغرفة', 'success');
+        });
 
         async function releaseMySeat() {
             try {
@@ -2848,6 +3143,10 @@
         };
 
         function updateHeaderBadges() {
+            const nsBtn = document.getElementById('btn-new-session');
+            if (nsBtn) {
+                nsBtn.classList.toggle('hidden', !(isHost() && gameState.mode === 'online' && !!gameState.roomCode));
+            }
             updateNavExit();
             const badge = document.getElementById('header-room-badge');
             const ingameBar = document.getElementById('ingame-invite-bar');
@@ -3155,9 +3454,20 @@
 
             const myTok = myToken();
             let playerObj = gameState.players.find(p => p.token && p.token === myTok);
+            // لو الجهاز مش معروف (بيانات المتصفح اتمسحت مثلاً)، بنرجّع مقعد «غايب» بنفس الاسم
+            if (!playerObj) {
+                const awaySeat = gameState.players.find(p =>
+                    p.away && normalizeArabic(p.name) === normalizeArabic(name));
+                if (awaySeat) {
+                    awaySeat.token = myTok;
+                    playerObj = awaySeat;
+                }
+            }
             if (playerObj) {
                 myDevicePlayerId = playerObj.id;
                 playerObj.missed = 0;
+                playerObj.away = false;
+                playerObj.awayAt = 0;
                 showToast(`مرحباً بعودتك يا ${playerObj.name}! تم استرجاع دورك ونقاطك (${playerObj.score}).`, 'success');
             } else {
                 const nameTaken = gameState.players.some(p => normalizeArabic(p.name) === normalizeArabic(name));
@@ -3189,6 +3499,13 @@
             localStorage.setItem('tahadi_device_player_id', myDevicePlayerId);
             localStorage.setItem('tahadi_device_player_name', myDevicePlayerName);
 
+            // لو الغرفة قديمة، بنقول للي داخل آخر جلسة كانت امتى
+            const lastAt = safeNum(existingRoom.sessionStartedAt, 0, 4102444800000, 0)
+                || safeNum(existingRoom.savedAt, 0, 4102444800000, 0);
+            gameState.oldRoomNotice = (lastAt && (Date.now() - lastAt) > 12 * 3600 * 1000)
+                ? 'آخر جلسة في الغرفة دي كانت ' + humanizeAgo(lastAt)
+                : '';
+
             setupOnlineLobbyUI(code);
             if (gameState.phase && gameState.phase !== 'lobby') {
                 showScreen('game');
@@ -3205,6 +3522,15 @@
 
         function setupOnlineLobbyUI(code) {
             if (gameState.mode !== 'online') return;
+            const noteEl = document.getElementById('old-room-note');
+            if (noteEl) {
+                if (gameState.oldRoomNotice) {
+                    noteEl.textContent = gameState.oldRoomNotice;
+                    noteEl.classList.remove('hidden');
+                } else {
+                    noteEl.classList.add('hidden');
+                }
+            }
             document.getElementById('online-share-card').classList.remove('hidden');
             document.getElementById('local-only-setup-controls').classList.add('hidden');
             document.getElementById('lobby-room-code').innerText = code;
@@ -3561,7 +3887,7 @@
                 }`;
                 chip.innerHTML = `
                     <span class="w-4 h-4 rounded-full bg-slate-800 text-[10px] flex items-center justify-center text-slate-400">${idx + 1}</span>
-                    <span>${esc(p.name)}:</span>
+                    <span>${esc(p.name)}${p.away ? ' <span class="text-[10px] text-slate-400">(غايب)</span>' : ''}:</span>
                     <span class="font-black text-amber-400">${p.score}</span>
                 `;
                 miniSb.appendChild(chip);
@@ -3569,6 +3895,7 @@
         }
 
         function renderGameUI() {
+            updateHeaderBadges();
             const cfg = getLevelPointsConfig(gameState.level);
             const lvlBadge = document.getElementById('level-badge');
             lvlBadge.innerText = cfg.label;
@@ -3780,6 +4107,7 @@
             gameState.pendingVerdict = null;
             gameState.verdictDeadline = null;
             gameState.verdictVote = null;
+            gameState.verdictVotes = {};
             gameState.requestCard = null;
             gameState.request5050 = null;
             gameState.resultAt = null;
@@ -4196,22 +4524,8 @@
                 }
             }
 
-            // لوحة تحكيم الفريق: بقية اللاعبين يقبلون الإجابة أو يرفضونها
-            const verdictPanel = document.getElementById('verdict-panel');
-            const pendingVerdict = gameState.pendingVerdict;
-            const canJudge = pendingVerdict && !gameState.answerRevealed
-                && (gameState.mode === 'local' || pendingVerdict.byId !== myDevicePlayerId);
-            if (verdictPanel) {
-                if (canJudge) {
-                    verdictPanel.classList.remove('hidden');
-                    document.getElementById('verdict-prompt').innerText =
-                        `هل إجابة ${player ? player.name : 'اللاعب'} مستوفية للمطلوب؟`;
-                    const left = Math.max(0, Math.ceil(((gameState.verdictDeadline || 0) - Date.now()) / 1000));
-                    document.getElementById('verdict-timer').innerText = `تُعتمد الإجابة تلقائياً بعد ${left} ثانية`;
-                } else {
-                    verdictPanel.classList.add('hidden');
-                }
-            }
+            // لوحة تصويت الفريق: كل اللاعبين ما عدا اللي جاوب بيصوّتوا صح أو غلط
+            renderVerdictPanel();
 
             // Auto-Result Banner
             const resultBanner = document.getElementById('auto-result-banner');
@@ -4261,6 +4575,100 @@
                 }
             }
             renderMiniScoreboard();
+        }
+
+        function renderVerdictPanel() {
+            const panel = document.getElementById('verdict-panel');
+            if (!panel) return;
+            const pv = gameState.pendingVerdict;
+            if (!pv || gameState.answerRevealed) { panel.classList.add('hidden'); return; }
+
+            const player = (gameState.players || []).find(p => p.id === pv.byId);
+            const name = player ? player.name : 'اللاعب';
+            const votes = gameState.verdictVotes || {};
+            const tally = voteTally();
+            const elig = eligibleVoters(pv);
+            const deadline = pv.deadline || gameState.verdictDeadline || 0;
+            const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            const outcome = voteOutcome();
+            const breakNow = hostMustBreakVote(pv);
+
+            const promptEl = document.getElementById('verdict-prompt');
+            const tallyEl = document.getElementById('verdict-tally');
+            const actions = document.getElementById('verdict-actions');
+            const votersBox = document.getElementById('verdict-local-voters');
+            const timerEl = document.getElementById('verdict-timer');
+            if (!promptEl || !actions || !timerEl) return;
+
+            panel.classList.remove('hidden');
+            if (tallyEl) tallyEl.innerText = voteSummaryText(pv);
+            if (votersBox) votersBox.innerHTML = '';
+
+            const showActions = (withFinalLabel) => {
+                actions.classList.remove('hidden');
+                const yesBtn = actions.querySelector('button[data-vote="yes"]');
+                const noBtn = actions.querySelector('button[data-vote="no"]');
+                if (yesBtn) yesBtn.innerHTML = withFinalLabel ? 'قبول الإجابة (حكم نهائي)' : 'الإجابة صح';
+                if (noBtn) noBtn.innerHTML = withFinalLabel ? 'رفض الإجابة (حكم نهائي)' : 'الإجابة غلط';
+            };
+            const hideActions = () => actions.classList.add('hidden');
+
+            if (gameState.mode === 'local') {
+                // لعب محلي: كل اللاعبين على نفس الجهاز، بنعرض صف لكل واحد لسه ما صوّتش
+                const pending = elig.filter(p => !votes[p.id]);
+                if (pending.length && !breakNow) {
+                    promptEl.innerText = `تصويت على إجابة ${name}`;
+                    hideActions();
+                    if (votersBox) {
+                        votersBox.innerHTML = pending.map(p =>
+                            '<div class="flex items-center justify-between gap-2 bg-slate-900/60 border border-slate-700 rounded-xl px-2.5 py-2">' +
+                                '<span class="text-[11px] font-bold text-slate-200">' + esc(p.name) + '</span>' +
+                                '<span class="flex gap-1.5">' +
+                                    '<button onclick="castVerdict(true, \'' + esc(p.id) + '\')" class="px-2.5 py-1 rounded-lg bg-emerald-600 text-white text-[11px] font-black">صح</button>' +
+                                    '<button onclick="castVerdict(false, \'' + esc(p.id) + '\')" class="px-2.5 py-1 rounded-lg bg-rose-600 text-white text-[11px] font-black">غلط</button>' +
+                                '</span>' +
+                            '</div>'
+                        ).join('');
+                    }
+                } else if (breakNow) {
+                    promptEl.innerText = outcome === 'tie'
+                        ? 'تعادل الأصوات، الحكم النهائي ليك'
+                        : 'محدش صوّت، الحكم النهائي ليك';
+                    showActions(true);
+                } else {
+                    promptEl.innerText = `خلص التصويت على إجابة ${name}`;
+                    hideActions();
+                }
+            } else {
+                const amAnswerer = pv.byId === myDevicePlayerId;
+                const amEligible = elig.some(p => p.id === myDevicePlayerId);
+                const myVote = votes[myDevicePlayerId];
+                if (breakNow && isHost()) {
+                    promptEl.innerText = outcome === 'tie'
+                        ? 'تعادل الأصوات، انت اللي بتحكم'
+                        : 'محدش صوّت، انت اللي بتحكم';
+                    showActions(true);
+                } else if (amAnswerer) {
+                    promptEl.innerText = `استنى تصويت الفريق على إجابتك`;
+                    hideActions();
+                } else if (amEligible && !myVote) {
+                    promptEl.innerText = `هل إجابة ${name} صح؟`;
+                    showActions(false);
+                } else if (amEligible && myVote) {
+                    promptEl.innerText = `صوتك: ${myVote === 'yes' ? 'صح' : 'غلط'} • مستنيين الباقي`;
+                    hideActions();
+                } else if (breakNow) {
+                    promptEl.innerText = outcome === 'tie' ? 'تعادل الأصوات، المنشئ بيحكم' : 'محدش صوّت، المنشئ بيحكم';
+                    hideActions();
+                } else {
+                    panel.classList.add('hidden');
+                    return;
+                }
+            }
+
+            timerEl.innerText = left > 0
+                ? `باقي ${left} ثانية للتصويت`
+                : 'خلص وقت التصويت';
         }
 
         function applyChoiceResult(selectedOpt) {
@@ -4363,6 +4771,7 @@
             gameState.pendingVerdict = null;
             gameState.verdictDeadline = null;
             gameState.verdictVote = null;
+            gameState.verdictVotes = {};
             gameState.submittedResponse = text || '(لا توجد إجابة)';
             if (player) {
                 player.missed = 0;
@@ -4427,8 +4836,10 @@
                     renderGameUI();
                     return;
                 } else {
-                    gameState.pendingVerdict = { text, byId: gameState.currentPlayerId, at: Date.now() };
-                    gameState.verdictDeadline = Date.now() + 30000;
+                    const until = Date.now() + VOTE_MS;
+                    gameState.pendingVerdict = { text, byId: gameState.currentPlayerId, at: Date.now(), deadline: until };
+                    gameState.verdictDeadline = until;
+                    gameState.verdictVotes = {};
                 }
                 gameState.submittedResponse = text;
                 inputEl.value = '';
@@ -4447,22 +4858,44 @@
             }
         });
 
-        window.castVerdict = guard('castVerdict', async (accept) => {
+        window.castVerdict = guard('castVerdict', async (accept, voterId) => {
             const pv = gameState.pendingVerdict;
             if (!pv || gameState.answerRevealed) return;
-            if (gameState.mode === 'online' && pv.byId === myDevicePlayerId) {
-                showToast('دع الفريق يحكم على إجابتك', 'warning');
-                return;
-            }
-            if (!isHost()) {
-                gameState.verdictVote = { accept: !!accept, byId: myDevicePlayerId, at: Date.now() };
+            // في اللعب المحلي الجهاز بيلعب كل اللاعبين، فبنحدد مين اللي بيصوّت
+            const voter = (gameState.mode === 'local' && voterId) ? voterId : myDevicePlayerId;
+            if (!voter) return;
+            // حكم المنشئ النهائي بعد التعادل أو لما محدش صوّت (بيتقدم على فحص الأهلية
+            // لأن جهاز اللعب المحلي مش لاعب)
+            if (isHost() && voter === myDevicePlayerId && hostMustBreakVote(pv)) {
+                applyVerdict(!!accept, voteOutcome() === 'tie' ? 'حكم المنشئ بعد التعادل' : 'حكم المنشئ بعد ما محدش صوّت');
                 await persistState(true);
-                showToast('تم تسجيل حكمك', 'success');
+                renderActiveCard();
                 return;
             }
-            applyVerdict(!!accept, 'حكم الفريق');
-            await persistState(true);
+            if (voter === pv.byId) {
+                showToast('اللي جاوب ما بيصوّتش على إجابته', 'warning');
+                return;
+            }
+            if (!eligibleVoters(pv).some(p => p.id === voter)) {
+                showToast('مش من حقك التصويت على البطاقة دي', 'warning');
+                return;
+            }
+            if ((gameState.verdictVotes || {})[voter]) {
+                showToast('صوتك اتسجل خلاص', 'warning');
+                return;
+            }
+            gameState.verdictVotes = { ...(gameState.verdictVotes || {}), [voter]: accept ? 'yes' : 'no' };
+            // الكتابة على السحابة بمفتاح اللاعب بس، عشان صوتين في نفس اللحظة ما يمسحوش بعض
+            if (gameState.mode === 'online' && gameState.roomCode && isFirebaseReady && db && auth && auth.currentUser && updateDoc) {
+                updateDoc(roomDocRef(gameState.roomCode), { ['verdictVotes.' + voter]: accept ? 'yes' : 'no' }).catch(err => cloudWriteFailed(err));
+            } else {
+                await persistState(true);
+            }
             renderActiveCard();
+            if (gameState.mode === 'local' && await maybeFinalizeVote()) {
+                await persistState(true);
+                renderActiveCard();
+            }
         });
 
         window.useLifeline = guard('useLifeline', async (type) => {
@@ -4557,7 +4990,9 @@
             for (let step = 1; step <= n; step++) {
                 const cand = (gameState.currentPlayerIndex + step) % n;
                 const pl = gameState.players[cand];
-                if ((pl.missed || 0) < 2 || step === n) { nextIdx = cand; break; }
+                // اللاعب الغايب بيتخطى، واللي غاب مرتين برضه
+                const ok = !pl.away && (pl.missed || 0) < 2;
+                if (ok || step === n) { nextIdx = cand; break; }
             }
             gameState.currentPlayerIndex = nextIdx;
             gameState.currentPlayerId = gameState.players[nextIdx].id;
