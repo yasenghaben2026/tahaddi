@@ -688,6 +688,29 @@
                 </div>
             </div>
 
+            <!-- PHASE E: EXHAUSTED (هذا اللاعب خلص اللي ما شافه) -->
+            <div id="phase-exhausted" class="hidden glass-card rounded-3xl p-6 space-y-4 card-pop text-center">
+                <span class="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-extrabold">
+                    خلصت بطاقاتك
+                </span>
+                <h3 class="text-xl sm:text-2xl font-black text-white">خلصت البطاقات اللي ما شفتها</h3>
+                <p class="text-sm text-slate-300 leading-relaxed">
+                    <strong id="exhausted-name" class="text-amber-300">اللاعب</strong> شاف كل بطاقات المخزون المتاحة. اللعبة واقفة هنا مؤقتاً، ومحدش خارج منها.
+                </p>
+                <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-1">
+                    <p class="text-xs font-bold text-slate-300">بطاقات جديدة اتضافت: <span id="exhausted-progress" class="text-emerald-300 font-black">0</span> من 5</p>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">أي حد في الغرفة يقدر يضيف، وأول ما نوصل ٥ بطاقات نكمّل تلقائياً.</p>
+                </div>
+                <div class="flex flex-col sm:flex-row gap-2 justify-center">
+                    <button onclick="openAddContentModal()" class="px-5 py-3 rounded-2xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-sm btn-press">
+                        <i class="fas fa-plus ml-1"></i> ضيف بطاقة
+                    </button>
+                    <button id="btn-restart-deck" onclick="restartDeckForMe()" class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm btn-press">
+                        كمّل من الأول عندي بس
+                    </button>
+                </div>
+            </div>
+
             <!-- PHASE C: ACTIVE CARD (WITH 60-SECOND TIMER & SMART VALIDATION) -->
             <div id="phase-card" class="hidden space-y-4 card-pop">
                 <div id="active-card-box" class="glass-card rounded-3xl p-6 sm:p-8 border-2 border-indigo-500/40 relative overflow-hidden space-y-5">
@@ -1503,6 +1526,39 @@
             return t;
         }
 
+        // عدّاد البطاقات: في الغرفة يخص الغرفة وحدها، وبره الغرف يخص الجهاز
+        function deckIsRoomScoped() {
+            return gameState.mode === 'online' && !!gameState.roomCode;
+        }
+
+        const SEEN_KEY = 'tahadi_seen_cards';
+        function loadSeenCards() {
+            try {
+                const raw = localStorage.getItem(SEEN_KEY);
+                const list = raw ? JSON.parse(raw) : [];
+                return Array.isArray(list) ? list.filter(x => typeof x === 'string') : [];
+            } catch (e) { return []; }
+        }
+        function saveSeenCards(list) {
+            try { localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(-6000))); } catch (e) { /* ignore */ }
+        }
+        function markSeen(cardId) {
+            if (!cardId) return;
+            const list = loadSeenCards();
+            if (list.includes(cardId)) return;
+            list.push(cardId);
+            saveSeenCards(list);
+            if (gameState.mode === 'online' && gameState.roomCode && myDevicePlayerId) {
+                const published = (gameState.seenByPlayer || {})[myDevicePlayerId] || [];
+                const merged = Array.from(new Set([...published, ...list]));
+                gameState.seenByPlayer = { ...(gameState.seenByPlayer || {}), [myDevicePlayerId]: merged };
+                persistState(true);
+            }
+        }
+        function customCardCount() {
+            return (gameState.customQuestions || []).length + (gameState.customChallenges || []).length;
+        }
+
         function loadGlobalUsedCards() {
             try {
                 const raw = localStorage.getItem('tahadi_global_used_cards');
@@ -1570,7 +1626,11 @@
             extraTimeUsed: {},
             extraTimeNotice: null,
             requestExtraTime: null,
-            leftIds: []
+            leftIds: [],
+            seenByPlayer: {},
+            exhausted: null,
+            addPromptBaseline: 0,
+            restartIds: []
         };
 
         let activeTimerInterval = null;
@@ -1713,16 +1773,36 @@
         }
 
         function saveMyCards() {
-            if (gameState.mode === 'online' && !isHost()) return;
             try {
+                // المنشئ (واللعب المحلي) بيحفظ بطاقات الغرفة كلها، والضيف بيحفظ اللي كتبه هو بس
+                if (gameState.mode !== 'online' || isHost()) {
+                    localStorage.setItem('tahadi_custom_cards', JSON.stringify({
+                        questions: gameState.customQuestions || [],
+                        challenges: gameState.customChallenges || []
+                    }));
+                    return;
+                }
+                const saved = loadMyCards();
+                const mergeMine = (existing, roomCards) => {
+                    const byId = new Map((existing || []).map(c => [c.id, c]));
+                    (roomCards || []).forEach(c => {
+                        if (c && c.authorId && c.authorId === myDevicePlayerId) byId.set(c.id, c);
+                    });
+                    return Array.from(byId.values());
+                };
                 localStorage.setItem('tahadi_custom_cards', JSON.stringify({
-                    questions: gameState.customQuestions || [],
-                    challenges: gameState.customChallenges || []
+                    questions: mergeMine(saved.questions, gameState.customQuestions),
+                    challenges: mergeMine(saved.challenges, gameState.customChallenges)
                 }));
             } catch (e) { /* ignore */ }
         }
 
         function myCardsCount() {
+            if (gameState.mode === 'online' && !isHost()) {
+                const mine = c => c && c.authorId === myDevicePlayerId;
+                return (gameState.customQuestions || []).filter(mine).length
+                    + (gameState.customChallenges || []).filter(mine).length;
+            }
             return (gameState.customQuestions || []).length + (gameState.customChallenges || []).length;
         }
 
@@ -1852,7 +1932,7 @@
 
         async function persistState(pushToCloud = true) {
             try {
-                saveGlobalUsedCards(gameState.usedCardIds);
+                if (!deckIsRoomScoped()) saveGlobalUsedCards(gameState.usedCardIds);
                 updateBankCounterUI();
                 saveMyCards();
                 updateMyCardsUI();
@@ -1896,7 +1976,7 @@
         // ==========================================
         // استقبال حالة الغرفة: قائمة بيضاء بأنواع وحدود. لا نثق بأي حقل قادم
         // ==========================================
-        const ALLOWED_PHASES = ['lobby', 'wheel', 'choice', 'team_author', 'card', 'handoff', 'finished'];
+        const ALLOWED_PHASES = ['lobby', 'wheel', 'choice', 'team_author', 'card', 'handoff', 'finished', 'exhausted'];
         const ALLOWED_RULES = ['count', 'words', 'letter_count', 'proverb', 'exact', 'no_dots', 'no_letter'];
 
         function safeStr(value, max) {
@@ -1917,6 +1997,7 @@
             if (!id || !text) return null;
             const card = {
                 id,
+                authorId: safeStr(raw.authorId, 60),
                 cardType: raw.cardType === 'challenge' ? 'challenge' : 'question',
                 level: safeNum(raw.level, 1, 3, 1),
                 category: safeStr(raw.category, 80),
@@ -2015,6 +2096,19 @@
                 at: safeNum(raw.at, 0, 4102444800000, Date.now())
             };
         }
+        function safeSeenMap(raw) {
+            const out = {};
+            if (!raw || typeof raw !== 'object') return out;
+            let count = 0;
+            for (const key of Object.keys(raw)) {
+                if (count >= 12) break;
+                const id = safeStr(key, 60);
+                if (!id) continue;
+                out[id] = Array.isArray(raw[key]) ? raw[key].filter(x => typeof x === 'string').slice(0, 6000) : [];
+                count++;
+            }
+            return out;
+        }
         function safeTextPending(raw) {
             if (!raw || typeof raw !== 'object') return null;
             return {
@@ -2059,10 +2153,10 @@
                 if (remoteHost === hostId || !ids.has(hostId)) hostId = remoteHost;
             }
 
-            const mergedUsed = Array.from(new Set([
-                ...(gameState.usedCardIds || []),
-                ...(Array.isArray(remote.usedCardIds) ? remote.usedCardIds.filter(x => typeof x === 'string').slice(0, 4000) : [])
-            ]));
+            // مجموعة البطاقات المستخدمة في الغرفة تُقرأ من مستند الغرفة وحده، بلا دمج مع الجهاز
+            const roomUsed = Array.isArray(remote.usedCardIds)
+                ? Array.from(new Set(remote.usedCardIds.filter(x => typeof x === 'string'))).slice(0, 4000)
+                : [];
 
             const remoteCard = safeCard(remote.currentCard);
             const next = {
@@ -2087,7 +2181,7 @@
                 verdictDeadline: safeStamp(remote.verdictDeadline),
                 resultAt: safeStamp(remote.resultAt),
                 currentCard: remoteCard,
-                usedCardIds: mergedUsed,
+                usedCardIds: roomUsed,
                 customOnly: !!remote.customOnly,
                 deckResetNotice: safeNum(remote.deckResetNotice, 0, 4102444800000, 0),
                 wheelRotation: safeNum(remote.wheelRotation, -1000000, 1000000, 0),
@@ -2134,6 +2228,12 @@
                 extraTimeUsed: safeFlags(remote.extraTimeUsed),
                 extraTimeNotice: safeNotice(remote.extraTimeNotice),
                 leftIds: Array.isArray(remote.leftIds) ? remote.leftIds.filter(x => typeof x === 'string').slice(0, 12) : [],
+                seenByPlayer: safeSeenMap(remote.seenByPlayer),
+                exhausted: (remote.exhausted && typeof remote.exhausted === 'object' && safeStr(remote.exhausted.playerId, 60))
+                    ? { playerId: safeStr(remote.exhausted.playerId, 60), at: safeNum(remote.exhausted.at, 0, 4102444800000, Date.now()) }
+                    : null,
+                addPromptBaseline: safeNum(remote.addPromptBaseline, 0, 100000, 0),
+                restartIds: Array.isArray(remote.restartIds) ? remote.restartIds.filter(x => typeof x === 'string').slice(0, 12) : [],
                 requestExtraTime: (remote.requestExtraTime && typeof remote.requestExtraTime === 'object')
                     ? {
                         byId: safeStr(remote.requestExtraTime.byId, 60),
@@ -2271,6 +2371,18 @@
                 return;
             }
 
+            if (gameState.phase === 'exhausted') {
+                const added = customCardCount() - (gameState.addPromptBaseline || 0);
+                if (added >= 5) {
+                    gameState.exhausted = null;
+                    gameState.phase = 'choice';
+                    gameState.choiceDeadline = Date.now() + 30000;
+                    await persistState(true);
+                    renderGameUI();
+                    showToast('تمت إضافة ٥ بطاقات، نكمّل اللعب!', 'success');
+                }
+                return;
+            }
             if (gameState.phase === 'choice' && gameState.choiceDeadline && now > gameState.choiceDeadline) {
                 forceCardForAbsentPlayer();
                 await persistState(true);
@@ -2535,6 +2647,7 @@
             gameState.hostId = null;
             gameState.phase = 'lobby';
             gameState.players = [];
+            gameState.usedCardIds = loadGlobalUsedCards();
             gameState.currentCard = null;
             gameState.cardDeadline = null;
             gameState.answerRevealed = false;
@@ -2732,6 +2845,7 @@
 
                 gameState = {
                     ...gameState,
+                    usedCardIds: [], // كل غرفة تبدأ من البنك كامل
                     mode: 'online',
                     roomPlayStyle: 'team', // Default to team so host chooses or waits for team
                     roomCode: rawCode,
@@ -2774,6 +2888,10 @@
                 myDevicePlayerId = hostPlayerId;
                 myDevicePlayerName = hostName;
                 gameState.leftIds = (gameState.leftIds || []).filter(id => id !== hostPlayerId);
+                gameState.seenByPlayer = { ...(gameState.seenByPlayer || {}), [hostPlayerId]: loadSeenCards() };
+                gameState.restartIds = [];
+                gameState.exhausted = null;
+                gameState.addPromptBaseline = 0;
                 localStorage.setItem('tahadi_device_player_id', myDevicePlayerId);
                 localStorage.setItem('tahadi_device_player_name', myDevicePlayerName);
 
@@ -2862,10 +2980,9 @@
             // لا نثق بالحالة القادمة من المستند: نبني منها حقولاً معروفة فقط
             const joinedPlayers = safePlayers(existingRoom.players);
             const joinedHost = safeStr(existingRoom.hostId, 60);
-            const mergedUsed = Array.from(new Set([
-                ...(gameState.usedCardIds || []),
-                ...(Array.isArray(existingRoom.usedCardIds) ? existingRoom.usedCardIds.filter(x => typeof x === 'string') : [])
-            ]));
+            const roomUsed = Array.isArray(existingRoom.usedCardIds)
+                ? Array.from(new Set(existingRoom.usedCardIds.filter(x => typeof x === 'string')))
+                : [];
 
             gameState = {
                 ...gameState,
@@ -2885,7 +3002,7 @@
                 currentCard: safeCard(existingRoom.currentCard),
                 cardDeadline: safeStamp(existingRoom.cardDeadline),
                 choiceDeadline: safeStamp(existingRoom.choiceDeadline),
-                usedCardIds: mergedUsed,
+                usedCardIds: roomUsed,
                 customQuestions: safeCards(existingRoom.customQuestions),
                 customChallenges: safeCards(existingRoom.customChallenges),
                 customOnly: !!existingRoom.customOnly,
@@ -2901,7 +3018,13 @@
                 cardDuration: safeNum(existingRoom.cardDuration, 5000, 300000, CARD_TIME_MC),
                 graceUntil: safeStamp(existingRoom.graceUntil),
                 extraTimeUsed: safeFlags(existingRoom.extraTimeUsed),
-                extraTimeNotice: safeNotice(existingRoom.extraTimeNotice)
+                extraTimeNotice: safeNotice(existingRoom.extraTimeNotice),
+                seenByPlayer: safeSeenMap(existingRoom.seenByPlayer),
+                exhausted: (existingRoom.exhausted && typeof existingRoom.exhausted === 'object' && safeStr(existingRoom.exhausted.playerId, 60))
+                    ? { playerId: safeStr(existingRoom.exhausted.playerId, 60), at: safeNum(existingRoom.exhausted.at, 0, 4102444800000, Date.now()) }
+                    : null,
+                addPromptBaseline: safeNum(existingRoom.addPromptBaseline, 0, 100000, 0),
+                restartIds: Array.isArray(existingRoom.restartIds) ? existingRoom.restartIds.filter(x => typeof x === 'string').slice(0, 12) : []
             };
 
             const myTok = myToken();
@@ -2936,6 +3059,7 @@
 
             myDevicePlayerName = name;
             gameState.leftIds = (gameState.leftIds || []).filter(id => id !== myDevicePlayerId);
+            gameState.seenByPlayer = { ...(gameState.seenByPlayer || {}), [myDevicePlayerId]: loadSeenCards() };
             localStorage.setItem('tahadi_device_player_id', myDevicePlayerId);
             localStorage.setItem('tahadi_device_player_name', myDevicePlayerName);
 
@@ -3079,6 +3203,7 @@
             myDevicePlayerId = 'local_device';
             gameState = {
                 ...gameState,
+                usedCardIds: loadGlobalUsedCards(), // اللعب المحلي يكمّل بعدّاد الجهاز
                 mode: 'local',
                 roomPlayStyle: 'team',
                 roomCode: null,
@@ -3267,6 +3392,9 @@
             gameState.totalRoundsPlayed = 0;
             gameState.submittedResponse = null;
             gameState.autoResultData = null;
+            gameState.exhausted = null;
+            gameState.restartIds = [];
+            gameState.addPromptBaseline = 0;
 
             gameState.players.forEach(p => {
                 p.score = 0;
@@ -3342,7 +3470,7 @@
                 spectatorBanner.classList.add('hidden');
             }
 
-            ['wheel', 'choice', 'team-author', 'card', 'handoff'].forEach(ph => {
+            ['wheel', 'choice', 'team-author', 'card', 'handoff', 'exhausted'].forEach(ph => {
                 const el = document.getElementById(`phase-${ph}`);
                 if (el) el.classList.add('hidden');
             });
@@ -3386,6 +3514,10 @@
                 renderActiveCard();
                 if (!gameState.answerRevealed) startCardTimer();
                 else stopCardTimer();
+            } else if (gameState.phase === 'exhausted') {
+                stopCardTimer();
+                document.getElementById('phase-exhausted').classList.remove('hidden');
+                renderExhaustedUI();
             } else if (gameState.phase === 'handoff') {
                 stopCardTimer();
                 document.getElementById('phase-handoff').classList.remove('hidden');
@@ -3493,8 +3625,11 @@
 
         // Option 1 & 2: Pick Question or Challenge
         function drawCardForTurn(type, isSkip = false) {
-            const card = getNextNonRepeatingCard(type, gameState.level);
-            if (!card) return;
+            const card = getNextNonRepeatingCard(type, gameState.level, gameState.currentPlayerId);
+            if (!card) {
+                startExhaustion(gameState.currentPlayerId);
+                return;
+            }
             rememberAnswer(card);
             gameState.currentCard = { ...card, cardType: type };
             if (!gameState.usedCardIds.includes(card.id)) gameState.usedCardIds.push(card.id);
@@ -3689,6 +3824,7 @@
 
                 newCard = {
                     id: 'team_q_' + Date.now(),
+                    authorId: gameState.teamAuthorId,
                     cardType: 'question',
                     level: gameState.level,
                     category: `سؤال من ${gameState.teamAuthorName}`,
@@ -3700,6 +3836,7 @@
             } else {
                 newCard = {
                     id: 'team_c_' + Date.now(),
+                    authorId: gameState.teamAuthorId,
                     cardType: 'challenge',
                     level: gameState.level,
                     category: `تحدي من ${gameState.teamAuthorName}`,
@@ -3751,41 +3888,111 @@
             showToast('انتهت كل البطاقات المتاحة، فبدأنا من جديد من أولها. ضيف بطاقاتك من زر «بطاقاتي» عشان الجولات تفضل جديدة.', 'warning');
         }
 
-        function getNextNonRepeatingCard(type, level) {
+        function roomScopedHistory() {
+            return gameState.mode === 'online' && !!gameState.roomCode;
+        }
+
+        function playerSeenIds(playerId) {
+            const map = gameState.seenByPlayer || {};
+            const list = playerId && Array.isArray(map[playerId]) ? map[playerId] : [];
+            return new Set(list);
+        }
+
+        function cardIsMine(card, playerId) {
+            return !!(card && card.authorId && playerId && card.authorId === playerId);
+        }
+
+        // قاعدة السحب: ما يتكررش على الغرفة، وما ينزلش على اللي كتبه، وما ينزلش على اللي شافه قبل كده
+        function getNextNonRepeatingCard(type, level, playerId) {
             const customPool = (type === 'challenge' ? gameState.customChallenges : gameState.customQuestions) || [];
             const builtinPool = type === 'challenge' ? BUILTIN_CHALLENGES : BUILTIN_QUESTIONS;
             const used = new Set(gameState.usedCardIds);
             const customOnly = !!gameState.customOnly;
+            const historyOn = roomScopedHistory();
+            const seen = historyOn ? playerSeenIds(playerId) : new Set();
+            const restart = historyOn && (gameState.restartIds || []).includes(playerId);
 
-            const unusedAtLevel = (pool) => pool.filter(item => item.level === level && !used.has(item.id));
-            const unusedAny = (pool) => pool.filter(item => !used.has(item.id));
+            const fresh = (card) => {
+                if (!card || used.has(card.id)) return false;
+                if (cardIsMine(card, playerId)) return false;
+                if (historyOn && !restart && seen.has(card.id)) return false;
+                return true;
+            };
+            const atLevel = (pool) => pool.filter(c => fresh(c) && c.level === level);
+            const anyLevel = (pool) => pool.filter(fresh);
 
             // بطاقات اللاعبين أولاً، ثم المخزون الأساسي
-            let candidates = unusedAtLevel(customPool);
-            if (!candidates.length) candidates = unusedAny(customPool);
+            let candidates = atLevel(customPool);
+            if (!candidates.length) candidates = anyLevel(customPool);
             if (!candidates.length && !customOnly) {
-                candidates = unusedAtLevel(builtinPool);
-                if (!candidates.length) candidates = unusedAny(builtinPool);
+                candidates = atLevel(builtinPool);
+                if (!candidates.length) candidates = anyLevel(builtinPool);
             }
+            if (!candidates.length) return null;
+            return candidates[Math.floor(Math.random() * candidates.length)];
+        }
 
-            if (!candidates.length) {
-                const activePool = customOnly ? customPool : [...customPool, ...builtinPool];
-                if (!activePool.length) return null;
-                const activeIds = new Set(activePool.map(p => p.id));
-                gameState.usedCardIds = gameState.usedCardIds.filter(id => !activeIds.has(id));
+        function startExhaustion(playerId) {
+            if (!playerId) return;
+            gameState.exhausted = { playerId, at: Date.now() };
+            gameState.addPromptBaseline = customCardCount();
+            gameState.phase = 'exhausted';
+            gameState.currentCard = null;
+            gameState.cardDeadline = null;
+            gameState.requestCard = null;
+            gameState.pendingTeamCard = null;
+            showToast('خلصت البطاقات اللي ما شفتها. ضيفوا بطاقات جديدة أو ابدأ من الأول.', 'warning');
+        }
+
+        window.restartDeckForMe = guard('restartDeckForMe', async () => {
+            const ex = gameState.exhausted;
+            if (!ex) return;
+            if (gameState.mode === 'online' && ex.playerId !== myDevicePlayerId) {
+                showToast('الاختيار ده لصاحب الدور بس', 'warning');
+                return;
+            }
+            const target = ex.playerId;
+            gameState.restartIds = Array.from(new Set([...(gameState.restartIds || []), target]));
+            gameState.exhausted = null;
+            gameState.addPromptBaseline = customCardCount();
+
+            // لو مخزون الغرفة نفسه خلص، نرجّعه من الأول
+            const pools = [...(gameState.customQuestions || []), ...(gameState.customChallenges || []),
+                ...BUILTIN_QUESTIONS, ...BUILTIN_CHALLENGES];
+            const used = new Set(gameState.usedCardIds);
+            if (pools.length && !pools.some(c => !used.has(c.id))) {
+                gameState.usedCardIds = [];
                 gameState.deckResetNotice = Date.now();
                 lastDeckNotice = gameState.deckResetNotice;
                 notifyDeckReset();
-                candidates = activePool;
             }
 
-            if (!candidates.length) return null;
-            return candidates[Math.floor(Math.random() * candidates.length)];
+            gameState.phase = 'choice';
+            gameState.choiceDeadline = Date.now() + 30000;
+            await persistState(true);
+            renderGameUI();
+            showToast('تمام، هتكمّل من الأول عندك بس. باقي اللاعبين زي ما هم.', 'success');
+        });
+
+        function renderExhaustedUI() {
+            const ex = gameState.exhausted;
+            const added = Math.max(0, customCardCount() - (gameState.addPromptBaseline || 0));
+            const progress = document.getElementById('exhausted-progress');
+            if (progress) progress.innerText = String(Math.min(added, 5));
+            const nameEl = document.getElementById('exhausted-name');
+            const player = ex ? (gameState.players || []).find(p => p.id === ex.playerId) : null;
+            if (nameEl) nameEl.innerText = player ? player.name : 'اللاعب';
+            const restartBtn = document.getElementById('btn-restart-deck');
+            if (restartBtn) {
+                const canRestart = gameState.mode === 'local' || !!(ex && ex.playerId === myDevicePlayerId);
+                restartBtn.classList.toggle('hidden', !canRestart);
+            }
         }
 
         function renderActiveCard() {
             const card = gameState.currentCard;
             if (!card) return;
+            if (gameState.currentPlayerId === myDevicePlayerId) markSeen(card.id);
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             const myTurn = isMyTurn();
 
@@ -4455,6 +4662,7 @@
             const newItem = {
                 id: 'custom_' + Date.now(),
                 level,
+                authorId: myDevicePlayerId,
                 category: 'مخصص من اللاعبين',
                 text,
                 options: null,
@@ -4499,10 +4707,11 @@
         // ================= إدارة بطاقاتي + مراجعة الاقتراحات =================
         window.openMyCardsModal = () => {
             playPopSound();
-            const questions = gameState.customQuestions || [];
-            const challenges = gameState.customChallenges || [];
-            const suggestions = gameState.cardSuggestions || [];
             const isHostOrLocal = gameState.mode !== 'online' || isHost();
+            const ownOnly = c => isHostOrLocal || (c && c.authorId === myDevicePlayerId);
+            const questions = (gameState.customQuestions || []).filter(ownOnly);
+            const challenges = (gameState.customChallenges || []).filter(ownOnly);
+            const suggestions = gameState.cardSuggestions || [];
 
             const row = (card, kind) => `
                 <div class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
@@ -4510,12 +4719,13 @@
                         <p class="text-[11px] text-slate-400 font-bold mb-0.5">${kind === 'c' ? 'تحدي' : 'سؤال'} • المرحلة ${card.level || 1}</p>
                         <p class="text-xs font-bold text-white break-words">${esc(card.text)}</p>
                     </div>
+                    ${isHostOrLocal ? `
                     <button onclick="openAddContentModal('${kind}', '${card.id}')" class="w-8 h-8 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 flex items-center justify-center shrink-0" title="تعديل">
                         <i class="fas fa-pen text-[11px]"></i>
                     </button>
                     <button onclick="deleteCustomCard('${kind}', '${card.id}')" class="w-8 h-8 rounded-lg bg-rose-500/10 hover:bg-rose-500/25 text-rose-400 flex items-center justify-center shrink-0" title="حذف">
                         <i class="fas fa-trash-can text-[11px]"></i>
-                    </button>
+                    </button>` : ''}
                 </div>`;
 
             const suggestionRows = suggestions.map(sug => `
@@ -4576,6 +4786,7 @@
             const item = {
                 id: 'custom_' + Date.now(),
                 level: sug.level || 1,
+                authorId: sug.byId || null,
                 category: 'مخصص من اللاعبين',
                 text: sug.text,
                 options: null,
@@ -4661,6 +4872,7 @@
             if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
             if (storageHandler) { window.removeEventListener('storage', storageHandler); storageHandler = null; }
             gameState.roomCode = null;
+            gameState.usedCardIds = loadGlobalUsedCards();
             updateHeaderBadges();
             checkSavedSession();
             showScreen('home');
@@ -4688,8 +4900,15 @@
                 const raw = localStorage.getItem('tahadi_alshilla_save');
                 if (raw) {
                     const saved = JSON.parse(raw);
-                    const mergedUsed = Array.from(new Set([...(gameState.usedCardIds || []), ...(saved.usedCardIds || [])]));
-                    gameState = { ...gameState, ...saved, usedCardIds: mergedUsed };
+                    const savedUsed = Array.isArray(saved.usedCardIds) ? saved.usedCardIds.filter(x => typeof x === 'string') : [];
+                    const savedIsRoom = saved.mode === 'online' && !!saved.roomCode;
+                    gameState = {
+                        ...gameState,
+                        ...saved,
+                        usedCardIds: savedIsRoom
+                            ? savedUsed
+                            : Array.from(new Set([...(loadGlobalUsedCards() || []), ...savedUsed]))
+                    };
                     updateHeaderBadges();
                     updateBankCounterUI();
                     if (gameState.mode === 'online' && gameState.roomCode) {
