@@ -109,7 +109,7 @@
                         <li>المستوى بيبقى 1 والتصنيف «عام» افتراضياً</li>
                         <li>لو عايز تحدد المستوى والتصنيف، زوّدهم في آخر السطر بالشكل ده: <span class="mono text-slate-300">النوع / النص / الجواب / 2 / جغرافيا</span> (وفي التحدي سيب الجواب فاضي)</li>
                         <li>سطر مفيهوش نص بطاقة بيترفض</li>
-                        <li class="text-amber-300/90">لو نص البطاقة فيه شرطة <span class="mono">/</span> أنضف إنك تكتب «أو» بدالها، بس السطر مش هيبوظ لو سيبتها</li>
+                        <li class="text-amber-300/90">الشرطة الملزوقة جوه النص زي <span class="mono">1/2</span> مالهاش مشكلة. لكن لو النص فيه شرطة بمسافات حواليها (<span class="mono">أ / ب</span>) اكتب «أو» بدالها</li>
                     </ul>
                     <pre id="import-example" class="code-block text-[10px] leading-relaxed bg-[#0B0F19] border border-[#2A3550] rounded-xl p-2.5 overflow-x-auto whitespace-pre-wrap text-slate-300">سؤال / ما هي أطول سلسلة جبال في العالم؟ / الأنديز
 تحدي / قلد صوت حيوان لمدة ١٠ ثواني
@@ -648,7 +648,10 @@
                 const ln = i + 1;
                 const t = line.trim();
                 if (!t || t.startsWith('#')) return;
-                const parts = t.split(/[\/|]/).map(p => p.trim());
+                // الفاصل هو الشرطة اللي حواليها مسافة (ولو من ناحية واحدة، عشان الحقول الفاضية)،
+                // والشرطة الملزوقة جوه النص زي 1/2 مش فاصل. لو مفيش أي مسافة، بنفصل على الشرطة العادية.
+                const sepRe = /\s+[\/|]\s*|\s*[\/|]\s+/;
+                const parts = (sepRe.test(t) ? t.split(sepRe) : t.split(/[\/|]/)).map(p => p.trim());
                 const n = parts.length;
                 if (n < 2) { errors.push('سطر ' + ln + ': مفيش نص للبطاقة'); return; }
                 const typeRaw = (parts[0] || '').replace(/[إأآ]/g, 'ا');
