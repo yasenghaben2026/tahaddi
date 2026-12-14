@@ -109,6 +109,11 @@
     </div>
 
     <!-- Toast Notification Container -->
+    <button id="btn-end-session" onclick="confirmEndSession()" class="hidden fixed bottom-4 right-4 z-40 px-4 py-2.5 rounded-2xl bg-rose-600/90 hover:bg-rose-600 text-white text-xs font-black shadow-lg shadow-rose-900/40 border border-rose-400/40 flex items-center gap-2">
+        <i class="fas fa-flag-checkered"></i>
+        <span>إنهاء الجلسة</span>
+    </button>
+
     <button id="btn-new-session" onclick="confirmNewSession()" class="hidden fixed bottom-4 left-4 z-40 px-4 py-2.5 rounded-2xl bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-black shadow-xl btn-press">
         <i class="fas fa-rotate-left ml-1"></i> جلسة جديدة
     </button>
@@ -452,11 +457,11 @@
                         <i class="fas fa-layer-group text-amber-400"></i>
                         <span class="text-xs font-bold text-slate-300">عدد الجولات لكل مرحلة:</span>
                     </div>
-                    <select id="rounds-per-level-select" onchange="updateRoundsSetting(this.value)" class="bg-slate-900 border border-slate-700 text-white text-xs font-bold rounded-xl px-3 py-2 focus:outline-none focus:border-indigo-500">
-                        <option value="5">5 جولات لكل مرحلة (سريع)</option>
-                        <option value="8" selected>8 جولات لكل مرحلة (متوازن)</option>
-                        <option value="12">12 جولة لكل مرحلة (طويل)</option>
-                        <option value="20">20 جولة لكل مرحلة (ماراثون)</option>
+                    <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-200 text-xs font-bold">
+                        لعب مفتوح: من غير عدد جولات — العبوا زي ما تحبوا
+                    </div>
+                    <select id="rounds-per-level-select" class="hidden" onchange="updateRoundsSetting(this.value)">
+                        <option value="8" selected>8</option>
                     </select>
                     <div class="w-full flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-slate-800/70">
                         <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -524,8 +529,8 @@
                             <i class="fas fa-star ml-0.5"></i> +10 / -5
                         </span>
                     </div>
-                    <div class="text-xs font-bold text-slate-400">
-                        الجولة <span id="round-counter" class="text-white font-black">1</span> / <span id="round-total">8</span>
+                    <div class="hidden text-xs font-bold text-slate-400">
+                        <span id="round-counter">1</span><span id="round-total">∞</span>
                     </div>
                 </div>
                 <!-- Progress Bar -->
@@ -864,6 +869,8 @@
             <div id="podium-container" class="grid grid-cols-3 gap-2 sm:gap-4 items-end pt-6 pb-2 px-2"></div>
 
             <!-- Full Ranking List -->
+            <div id="departed-list" class="glass-card rounded-3xl p-4 space-y-2 hidden"></div>
+
             <div id="full-ranking-list" class="glass-card rounded-3xl p-4 space-y-2.5"></div>
 
             <!-- Actions -->
@@ -1776,6 +1783,10 @@
             totalRoundsPlayed: 0,
             wheelSpunForStart: false,
             phase: 'lobby', // 'lobby', 'wheel', 'choice', 'team_author', 'card', 'finished'
+            departed: [], // اللي خرجوا نهائياً: بنحفظ آخر نتيجة بتاعتهم للترتيب النهائي
+            difficultyHistory: {},
+            teamAuthorDifficulty: 1,
+            cardDifficulty: 1,
             currentPlayerIndex: 0,
             currentPlayerId: null,
             teamAuthorId: null,
@@ -2169,7 +2180,8 @@
                 const mineP = localById.get(myDevicePlayerId);
                 const myLeft = (gameState.leftIds || []).includes(myDevicePlayerId);
                 if (mineP && !myLeft && !merged.some(pp => pp.id === mineP.id)) merged.push({ ...mineP });
-                saveObj.players = merged;
+                const leftSet = new Set((gameState.leftIds || []));
+                saveObj.players = merged.filter(pp => !leftSet.has(pp.id));
                 // نفس الحكاية للخارجين: بنكتب قائمة الغرفة زي ما هي، وبنضيف نفسنا بس لو احنا اللي خرجنا
                 if (Array.isArray(lastRemoteLeftIds)) {
                     saveObj.leftIds = myLeft
@@ -2506,6 +2518,12 @@
                 })(),
                 verdictVotes: safeVoteMap(remote.verdictVotes),
                 hostBeatAt: safeNum(remote.hostBeatAt, 0, 4102444800000, 0),
+                departed: Array.isArray(remote.departed)
+                    ? remote.departed.slice(0, 12).map(d => ({ id: safeStr(d && d.id, 60), name: safeStr(d && d.name, 40), score: safeNum(d && d.score, -99999, 99999, 0) })).filter(d => d.id && d.name)
+                    : [],
+                difficultyHistory: (remote.difficultyHistory && typeof remote.difficultyHistory === 'object') ? remote.difficultyHistory : {},
+                teamAuthorDifficulty: safeNum(remote.teamAuthorDifficulty, 1, 3, 1),
+                cardDifficulty: safeNum(remote.cardDifficulty, 1, 3, 1),
                 pendingAnswer: safeTextPending(remote.pendingAnswer),
                 pendingChoice: (remote.pendingChoice && typeof remote.pendingChoice === 'object')
                     ? {
@@ -2749,6 +2767,39 @@
                 }
             }
 
+            // الكاتب خرج أو غاب؟ نختار غيره، ولو مفيش حد نرجّع صاحب الدور للاختيار
+            if (gameState.phase === 'team_author' && gameState.mode === 'online') {
+                const authorOk = (gameState.players || []).some(p => p.id === gameState.teamAuthorId && !p.away);
+                if (!authorOk) {
+                    const candidates = (gameState.players || []).filter(p => p.id !== gameState.currentPlayerId && !p.away);
+                    if (candidates.length) {
+                        const pick = candidates[Math.floor(Math.random() * candidates.length)];
+                        gameState.teamAuthorId = pick.id;
+                        gameState.teamAuthorName = pick.name;
+                        await persistState(true);
+                        renderGameUI();
+                        showToast(`الكاتب خرج، ${pick.name} هيكتب بدله`, 'info');
+                    } else {
+                        gameState.phase = 'choice';
+                        gameState.choiceDeadline = Date.now() + 30000;
+                        gameState.teamAuthorId = null;
+                        gameState.teamAuthorName = null;
+                        await persistState(true);
+                        renderGameUI();
+                        showToast('مفيش حد فاضي يكتب البطاقة، اختار سؤال أو تحدي', 'info');
+                    }
+                    return;
+                }
+            }
+
+            // صاحب الدور خرج من الغرفة؟ الدور ينتقل للي بعده من غير أي خصم
+            if (gameState.currentPlayerId && !(gameState.players || []).some(p => p.id === gameState.currentPlayerId)) {
+                if ((gameState.players || []).length) {
+                    await advanceTurnAutomatically();
+                    return;
+                }
+            }
+
             // دور لاعب غايب بيتخطى على طول
             const curP = (gameState.players || []).find(p => p.id === gameState.currentPlayerId);
             if (curP && curP.away && (gameState.phase === 'choice' || gameState.phase === 'team_author')) {
@@ -2894,7 +2945,7 @@
             gameState.submittedResponse = `(انتهى الوقت - ${totalSec} ثانية)`;
             gameState.autoResultData = {
                 success: false,
-                title: `⏰ انتهى الوقت (${totalSec} ثانية)! (-${cfg.lose} نقاط)`,
+                title: `⏰ انتهى الوقت (${totalSec} ثانية)! (${losePenaltyText(cfg)})`,
                 sub: correct ? `الإجابة الصحيحة كانت: ${correct}` : 'لم يتم إرسال الإجابة في الوقت المحدد.'
             };
 
@@ -3063,6 +3114,42 @@
             );
         };
 
+        window.confirmEndSession = () => {
+            if (!isHost()) { showToast('إنهاء الجلسة للمنشئ بس', 'warning'); return; }
+            if (!(gameState.mode === 'online' && gameState.roomCode)) return;
+            openModal(
+                '<i class="fas fa-flag-checkered text-rose-300"></i> إنهاء الجلسة',
+                '<p class="mb-2">هتوقف اللعب وتظهر النتائج النهائية للكل. النقاط بتتسجل زي ما هي.</p>'
+                + '<p class="text-xs text-slate-400">لو عايز تكملوا بعدين، المنشئ يقدر يبدأ جلسة جديدة من نفس الغرفة.</p>',
+                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">إلغاء</button>
+                 <button onclick="endSession()" class="px-4 py-2 rounded-xl bg-rose-600 text-white text-xs font-extrabold">إنهاء الجلسة</button>`
+            );
+        };
+
+        window.endSession = guard('endSession', async () => {
+            closeModal();
+            if (!isHost()) return;
+            stopCardTimer();
+            gameState.phase = 'finished';
+            gameState.sessionEndedAt = Date.now();
+            gameState.currentCard = null;
+            gameState.cardDeadline = null;
+            gameState.choiceDeadline = null;
+            gameState.answerRevealed = false;
+            gameState.pendingVerdict = null;
+            gameState.pendingAnswer = null;
+            gameState.pendingChoice = null;
+            gameState.pendingSkip = null;
+            gameState.pendingTeamCard = null;
+            gameState.teamAuthorId = null;
+            gameState.teamAuthorName = null;
+            await persistState(true);
+            updateHeaderBadges();
+            triggerConfetti();
+            showScreen('leaderboard');
+            showToast('خلصت الجلسة، دي النتائج النهائية', 'success');
+        });
+
         window.startNewSession = guard('startNewSession', async () => {
             closeModal();
             if (!isHost()) { showToast('جلسة جديدة للمنشئ بس', 'warning'); return; }
@@ -3093,6 +3180,11 @@
             gameState.pendingSkip = null;
             gameState.verdictVotes = {};
             gameState.extraTimeUsed = {};
+            gameState.departed = [];
+            gameState.difficultyHistory = {};
+            gameState.cardDifficulty = 1;
+            gameState.teamAuthorDifficulty = 1;
+            gameState.sessionEndedAt = null;
             gameState.extraTimeNotice = null;
             gameState.graceUntil = null;
             gameState.seenByPlayer = {};
@@ -3118,6 +3210,10 @@
             try {
                 const myId = myDevicePlayerId;
                 if (!myId) return;
+                const meNow = (gameState.players || []).find(p => p.id === myId);
+                if (meNow && !(gameState.departed || []).some(d => d.id === myId)) {
+                    gameState.departed = [...(gameState.departed || []), { id: meNow.id, name: meNow.name, score: meNow.score || 0, at: Date.now() }].slice(0, 12);
+                }
                 gameState.leftIds = Array.from(new Set([...(gameState.leftIds || []), myId]));
                 gameState.players = (gameState.players || []).filter(p => p.id !== myId);
                 if (gameState.hostId === myId) {
@@ -3289,6 +3385,11 @@
             const nsBtn = document.getElementById('btn-new-session');
             if (nsBtn) {
                 nsBtn.classList.toggle('hidden', !(isHost() && gameState.mode === 'online' && !!gameState.roomCode));
+            }
+            const endBtn = document.getElementById('btn-end-session');
+            if (endBtn) {
+                const livePlay = ['wheel', 'choice', 'team_author', 'card', 'handoff', 'exhausted'].includes(gameState.phase);
+                endBtn.classList.toggle('hidden', !(isHost() && gameState.mode === 'online' && !!gameState.roomCode && livePlay));
             }
             updateNavExit();
             const badge = document.getElementById('header-room-badge');
@@ -3599,7 +3700,13 @@
                     ? { playerId: safeStr(existingRoom.exhausted.playerId, 60), at: safeNum(existingRoom.exhausted.at, 0, 4102444800000, Date.now()) }
                     : null,
                 addPromptBaseline: safeNum(existingRoom.addPromptBaseline, 0, 100000, 0),
-                restartIds: Array.isArray(existingRoom.restartIds) ? existingRoom.restartIds.filter(x => typeof x === 'string').slice(0, 12) : []
+                restartIds: Array.isArray(existingRoom.restartIds) ? existingRoom.restartIds.filter(x => typeof x === 'string').slice(0, 12) : [],
+                departed: Array.isArray(existingRoom.departed)
+                    ? existingRoom.departed.slice(0, 12).map(d => ({ id: safeStr(d && d.id, 60), name: safeStr(d && d.name, 40), score: safeNum(d && d.score, -99999, 99999, 0) })).filter(d => d.id && d.name)
+                    : [],
+                difficultyHistory: (existingRoom.difficultyHistory && typeof existingRoom.difficultyHistory === 'object') ? existingRoom.difficultyHistory : {},
+                teamAuthorDifficulty: safeNum(existingRoom.teamAuthorDifficulty, 1, 3, 1),
+                cardDifficulty: safeNum(existingRoom.cardDifficulty, 1, 3, 1)
             };
 
             const myTok = myToken();
@@ -4024,10 +4131,13 @@
             showScreen('game');
         });
 
-        function getLevelPointsConfig(lvl) {
-            if (lvl === 1) return { label: 'المرحلة 1: البداية', win: 10, lose: 5, cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
-            if (lvl === 2) return { label: 'المرحلة 2: التحدي المتوسط', win: 20, lose: 10, cls: 'bg-amber-500/20 text-amber-300 border-amber-500/40' };
-            return { label: 'المرحلة 3: مستوى الأساطير', win: 35, lose: 15, cls: 'bg-rose-500/20 text-rose-300 border-rose-500/40' };
+        // lib open play
+        function getLevelPointsConfig() {
+            return { label: 'لعب مفتوح', win: 10, lose: 0, cls: 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40' };
+        }
+
+        function losePenaltyText(cfg) {
+            return cfg && cfg.lose > 0 ? `-${cfg.lose} نقاط` : 'بدون خصم';
         }
 
         function renderMiniScoreboard() {
@@ -4055,13 +4165,15 @@
             const lvlBadge = document.getElementById('level-badge');
             lvlBadge.innerText = cfg.label;
             lvlBadge.className = `px-3 py-1 rounded-xl text-xs font-black border ${cfg.cls}`;
-            document.getElementById('points-multiplier-badge').innerHTML = `<i class="fas fa-star ml-0.5"></i> +${cfg.win} / -${cfg.lose}`;
+            document.getElementById('points-multiplier-badge').innerHTML = cfg.lose > 0
+                ? `<i class="fas fa-star ml-0.5"></i> +${cfg.win} / -${cfg.lose}`
+                : `<i class="fas fa-star ml-0.5"></i> +${cfg.win} لكل إجابة صح`;
 
             document.querySelectorAll('.auto-win-pts').forEach(el => el.innerText = cfg.win);
             document.querySelectorAll('.auto-lose-pts').forEach(el => el.innerText = cfg.lose);
 
-            document.getElementById('round-counter').innerText = gameState.roundInLevel;
-            document.getElementById('round-total').innerText = gameState.roundsPerLevel;
+            document.getElementById('round-counter').innerText = (gameState.totalRoundsPlayed || 0) + 1;
+            document.getElementById('round-total').innerText = '∞';
             const pct = Math.max(4, Math.min(100, Math.round((gameState.roundInLevel / gameState.roundsPerLevel) * 100)));
             document.getElementById('level-progress-bar').style.width = `${pct}%`;
 
@@ -4273,14 +4385,31 @@
         });
 
         // Option 1 & 2: Pick Question or Challenge
+        // صعوبة عشوائية لكل دور، وبلا ٣ بطاقات صعبة ورا بعض لنفس اللاعب
+        function pickDifficulty(playerId) {
+            const hist = (gameState.difficultyHistory || {})[playerId] || [];
+            const lastTwoHard = hist.length >= 2 && hist.slice(-2).every(x => x === 3);
+            const pool = lastTwoHard ? [1, 2] : [1, 2, 3];
+            const lvl = pool[Math.floor(Math.random() * pool.length)];
+            const next = hist.concat([lvl]).slice(-3);
+            gameState.difficultyHistory = { ...(gameState.difficultyHistory || {}), [playerId]: next };
+            return lvl;
+        }
+
+        function difficultyLabel(lvl) {
+            return lvl === 3 ? 'صعب' : (lvl === 2 ? 'متوسط' : 'سهل');
+        }
+
         function drawCardForTurn(type, isSkip = false) {
-            const card = getNextNonRepeatingCard(type, gameState.level, gameState.currentPlayerId);
+            const wantLevel = pickDifficulty(gameState.currentPlayerId);
+            const card = getNextNonRepeatingCard(type, wantLevel, gameState.currentPlayerId);
             if (!card) {
                 startExhaustion(gameState.currentPlayerId);
                 return;
             }
             rememberAnswer(card);
             gameState.currentCard = { ...card, cardType: type };
+            gameState.cardDifficulty = card.level || wantLevel;
             if (!gameState.usedCardIds.includes(card.id)) gameState.usedCardIds.push(card.id);
             if (isSkip) {
                 const p = gameState.players.find(x => x.id === gameState.currentPlayerId);
@@ -4338,6 +4467,7 @@
 
             gameState.phase = 'team_author';
             gameState.choiceDeadline = null;
+            gameState.teamAuthorDifficulty = pickDifficulty(gameState.currentPlayerId);
             gameState.teamAuthorId = null;
             gameState.teamAuthorName = null;
             await persistState(true);
@@ -4414,7 +4544,7 @@
                 formBox.classList.add('hidden');
                 waitBox.classList.add('hidden');
             } else {
-                headline.innerText = `🎯 الكاتب المختار من الفريق: ${gameState.teamAuthorName}`;
+                headline.innerText = `🎯 الكاتب المختار من الفريق: ${gameState.teamAuthorName} — الصعوبة المطلوبة: ${difficultyLabel(gameState.teamAuthorDifficulty || 1)}`;
                 const amIAuthor = gameState.mode === 'local' || gameState.teamAuthorId === myDevicePlayerId;
                 if (amIAuthor) {
                     formBox.classList.remove('hidden');
@@ -4477,7 +4607,7 @@
                     id: 'team_q_' + Date.now(),
                     authorId: gameState.teamAuthorId,
                     cardType: 'question',
-                    level: gameState.level,
+                    level: gameState.teamAuthorDifficulty || 1,
                     category: `سؤال من ${gameState.teamAuthorName}`,
                     text,
                     options: shuffled,
@@ -4489,7 +4619,7 @@
                     id: 'team_c_' + Date.now(),
                     authorId: gameState.teamAuthorId,
                     cardType: 'challenge',
-                    level: gameState.level,
+                    level: gameState.teamAuthorDifficulty || 1,
                     category: `تحدي من ${gameState.teamAuthorName}`,
                     text,
                     options: null,
@@ -4894,7 +5024,7 @@
                 playLoseSound();
                 gameState.autoResultData = {
                     success: false,
-                    title: `❌ إجابة خاطئة! (-${cfg.lose} نقاط)`,
+                    title: `❌ إجابة خاطئة! (${losePenaltyText(cfg)})`,
                     sub: `الإجابة الصحيحة هي: ${correct == null ? 'غير متاحة' : correct}`
                 };
             }
@@ -4926,7 +5056,7 @@
             playLoseSound();
             gameState.autoResultData = {
                 success: false,
-                title: `⏭️ تم التخطي (-${cfg.lose} نقاط)`,
+                title: `⏭️ تم التخطي (${losePenaltyText(cfg)})`,
                 sub: 'ينتقل الدور تلقائياً...'
             };
         }
@@ -5208,26 +5338,6 @@
             gameState.pendingSkip = null;
             gameState.resultAt = null;
 
-            if (gameState.roundInLevel > gameState.roundsPerLevel) {
-                if (gameState.level < 3) {
-                    gameState.level++;
-                    gameState.roundInLevel = 1;
-                    gameState.players.forEach(p => {
-                        p.lifelines.hint = Math.min(2, p.lifelines.hint + 1);
-                        p.lifelines['5050'] = Math.min(2, p.lifelines['5050'] + 1);
-                        p.lifelines.skip = Math.min(2, p.lifelines.skip + 1);
-                    });
-                    triggerConfetti();
-                    showToast(`🎊 مبروك! انتقلتم إلى المرحلة ${gameState.level} وتجددت وسائل المساعدة!`, 'success');
-                } else {
-                    gameState.phase = 'finished';
-                    await persistState(true);
-                    triggerConfetti();
-                    showScreen('leaderboard');
-                    return;
-                }
-            }
-
             gameState.phase = (gameState.mode === 'local' && gameState.players.length > 1) ? 'handoff' : 'choice';
             gameState.choiceDeadline = gameState.phase === 'choice' ? Date.now() + 30000 : null;
             await persistState(true);
@@ -5247,6 +5357,8 @@
         // ==========================================
         function renderLeaderboard() {
             const sorted = [...gameState.players].sort((a, b) => b.score - a.score);
+            // التعادل بياخد نفس المركز
+            const rankOf = (p) => 1 + sorted.filter(o => o.score > p.score).length;
             const backBtn = document.getElementById('btn-back-to-game');
             if (backBtn) backBtn.classList.toggle('hidden', gameState.phase === 'finished');
             const podium = document.getElementById('podium-container');
@@ -5272,22 +5384,40 @@
                 }
                 podium.innerHTML += `
                     <div class="flex flex-col items-center text-center">
-                        <span class="text-2xl mb-1">${medals[visualPos]}</span>
+                        <span class="text-2xl mb-1">${rankOf(p) === 1 ? '<i class="fas fa-crown text-amber-400"></i>' : (rankOf(p) === 2 ? '<i class="fas fa-medal text-slate-300"></i>' : (rankOf(p) === 3 ? '<i class="fas fa-award text-amber-700"></i>' : ''))}</span>
                         <span class="font-black text-xs sm:text-sm text-white truncate w-full px-1 mb-1">${esc(p.name)}</span>
-                        <span class="text-xs font-extrabold text-amber-400 mb-2">${p.score} نقطة</span>
+                        <span class="text-xs font-extrabold text-amber-400 mb-2">${p.score} نقطة • المركز ${rankOf(p)}</span>
                         <div class="w-full ${heights[visualPos]} rounded-t-2xl bg-gradient-to-b ${gradients[visualPos]} border-t-2 flex items-center justify-center font-black text-2xl text-white/90">
-                            ${rankIdx + 1}
+                            ${rankOf(p)}
                         </div>
                     </div>
                 `;
             });
+
+            // اللي خرجوا نهائياً: نتايجهم بتفضل تحت، برّه ترتيب اللاعبين الحاليين
+            const departedBox = document.getElementById('departed-list');
+            if (departedBox) {
+                const gone = (gameState.departed || []).filter(d => !gameState.players.some(p => p.id === d.id));
+                if (gone.length) {
+                    departedBox.classList.remove('hidden');
+                    departedBox.innerHTML = '<p class="text-xs font-black text-slate-400 mb-1">غادروا الجلسة</p>' +
+                        gone.sort((a, b) => b.score - a.score).map(d =>
+                            `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/60 border border-slate-800/70">
+                                <span class="text-xs font-bold text-slate-300">${esc(d.name)}</span>
+                                <span class="text-xs font-black text-slate-400">${d.score} نقطة</span>
+                            </div>`).join('');
+                } else {
+                    departedBox.classList.add('hidden');
+                    departedBox.innerHTML = '';
+                }
+            }
 
             list.innerHTML = '';
             sorted.forEach((p, idx) => {
                 list.innerHTML += `
                     <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-800">
                         <div class="flex items-center gap-3">
-                            <span class="w-7 h-7 rounded-xl bg-slate-800 text-slate-300 font-black text-xs flex items-center justify-center">${idx + 1}</span>
+                            <span class="w-7 h-7 rounded-xl bg-slate-800 text-slate-300 font-black text-xs flex items-center justify-center">${rankOf(p)}</span>
                             <span class="font-extrabold text-sm text-white">${esc(p.name)}</span>
                         </div>
                         <span class="font-black text-sm text-amber-400">${p.score} نقطة</span>
