@@ -1323,6 +1323,45 @@
                 .trim();
         }
 
+        // ===== الكلمات الممنوعة (إعدادات الموقع، تُدار من admin.html) =====
+        const BANNED_CACHE_KEY = 'tahadi_banned_words';
+        function loadBannedWordsCache() {
+            try {
+                const raw = localStorage.getItem(BANNED_CACHE_KEY);
+                const list = raw ? JSON.parse(raw) : [];
+                return Array.isArray(list) ? list.filter(w => typeof w === 'string' && w) : [];
+            } catch (e) { return []; }
+        }
+        let bannedWords = loadBannedWordsCache();
+        function setBannedWords(list) {
+            bannedWords = Array.isArray(list) ? list.filter(w => typeof w === 'string' && w.trim()) : [];
+            try { localStorage.setItem(BANNED_CACHE_KEY, JSON.stringify(bannedWords)); } catch (e) { /* ignore */ }
+        }
+        async function fetchBannedWords() {
+            if (!isFirebaseReady || !db || !doc || !getDoc) return;
+            try {
+                const snap = await getDoc(doc(db, 'artifacts', appId, 'public', 'data', 'config', 'moderation'));
+                if (snap && snap.exists()) {
+                    const words = (snap.data() || {}).bannedWords;
+                    if (Array.isArray(words)) setBannedWords(words);
+                }
+            } catch (e) { /* القواعد لسه مش منشورة أو مفيش نت: نكمل بالقائمة المحفوظة على الجهاز */ }
+        }
+        function findBannedWord(text) {
+            if (!bannedWords.length) return null;
+            const hay = ' ' + normalizeArabic(String(text || '')).toLowerCase() + ' ';
+            for (const w of bannedWords) {
+                const needle = normalizeArabic(String(w || '')).toLowerCase();
+                if (needle && hay.includes(needle)) return w;
+            }
+            return null;
+        }
+        function bannedWordGuard(text) {
+            if (!findBannedWord(text)) return true;
+            showToast('البطاقة فيها كلمة ممنوعة، عدّل النص وجرّب تاني.', 'error');
+            return false;
+        }
+
         function esc(value) {
             return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -1666,6 +1705,7 @@
                     db = lib.getFirestore(app);
                     await withTimeout(lib.signInAnonymously(auth), 12000, 'تعذّر تسجيل الدخول المجهول');
                     isFirebaseReady = true;
+                    fetchBannedWords();
                 } catch (err) {
                     isFirebaseReady = false;
                     firebaseError = 'تعذّر الاتصال بخدمة الغرف: ' + (err && err.message ? err.message : 'خطأ غير معروف');
@@ -4636,6 +4676,7 @@
                 showToast('البطاقة أطول من المسموح: النص ١٨٠ حرفاً، الإجابة ٦٠، التلميح ٩٠', 'error');
                 return;
             }
+            if (!bannedWordGuard(text + ' ' + hint + ' ' + answer)) return;
 
             // تعديل بطاقة موجودة
             if (editingCard) {
@@ -4783,6 +4824,7 @@
             if (gameState.mode === 'online' && !isHost()) return;
             const sug = (gameState.cardSuggestions || []).find(s => s.id === id);
             if (!sug) return;
+            if (!bannedWordGuard(sug.text + ' ' + (sug.hint || '') + ' ' + (sug.answer || ''))) return;
             const item = {
                 id: 'custom_' + Date.now(),
                 level: sug.level || 1,

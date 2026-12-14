@@ -1,0 +1,490 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>لوحة إدارة تحدي الشلة</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700;900&display=swap" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'Cairo', system-ui, -apple-system, sans-serif; background: #0B0F19; color: #E6EAF2; }
+        .card { background: #131A2A; border: 1px solid #1C253B; }
+        .chip { background: #1C253B; }
+        .btn { transition: transform .12s ease, background .15s ease; }
+        .btn:active { transform: scale(.97); }
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-thumb { background: #2A3550; border-radius: 99px; }
+        .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; direction: ltr; unicode-bidi: isolate; }
+    </style>
+</head>
+<body class="min-h-screen">
+
+    <header class="sticky top-0 z-20 border-b border-[#1C253B] bg-[#0B0F19]/95 backdrop-blur">
+        <div class="max-w-2xl mx-auto px-4 py-3 flex items-center justify-between gap-3">
+            <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-500 to-pink-500 flex items-center justify-center">
+                    <i class="text-white text-sm">⚙</i>
+                </div>
+                <div>
+                    <h1 class="text-sm font-black leading-tight">لوحة إدارة تحدي الشلة</h1>
+                    <p id="auth-state" class="text-[11px] text-slate-400 leading-tight">جاري الاتصال...</p>
+                </div>
+            </div>
+            <button id="btn-refresh" onclick="refreshAll()" class="btn chip px-3 py-2 rounded-xl text-xs font-bold border border-[#2A3550]">تحديث</button>
+        </div>
+    </header>
+
+    <main class="max-w-2xl mx-auto px-4 py-5 space-y-4 pb-24">
+
+        <!-- هوية الجهاز -->
+        <section class="card rounded-2xl p-4 space-y-3">
+            <div class="flex items-center justify-between gap-2">
+                <h2 class="text-xs font-black text-slate-300">معرّف هذا الجهاز (uid)</h2>
+                <button id="btn-copy-uid" onclick="copyUid()" class="btn chip px-3 py-1.5 rounded-lg text-[11px] font-bold border border-[#2A3550]">نسخ</button>
+            </div>
+            <div id="uid-box" class="mono text-[12px] break-all bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-emerald-300">...</div>
+            <p class="text-[11px] text-slate-400 leading-relaxed">
+                ابعت المعرّف ده عشان يتثبّت في القواعد، وبعدها الصفحة دي هتفتح لك. امسح بيانات المتصفح = معرّف جديد.
+            </p>
+        </section>
+
+        <!-- بوابة -->
+        <section id="gate" class="card rounded-2xl p-5 text-center space-y-2 hidden">
+            <p class="text-2xl">🔒</p>
+            <h2 class="text-sm font-black">الصفحة دي لصاحب الموقع بس</h2>
+            <p id="gate-msg" class="text-[12px] text-slate-400 leading-relaxed">
+                المعرّف اللي فوق مش مطابق للمعرّف المسجّل في إعدادات الصفحة.
+            </p>
+        </section>
+
+        <!-- لوحة التحكم -->
+        <section id="dash" class="space-y-4 hidden">
+
+            <div class="grid grid-cols-3 gap-2">
+                <div class="card rounded-2xl p-3 text-center">
+                    <p id="stat-rooms" class="text-xl font-black text-indigo-300">0</p>
+                    <p class="text-[11px] text-slate-400 font-bold">غرف</p>
+                </div>
+                <div class="card rounded-2xl p-3 text-center">
+                    <p id="stat-players" class="text-xl font-black text-amber-300">0</p>
+                    <p class="text-[11px] text-slate-400 font-bold">لاعبين</p>
+                </div>
+                <div class="card rounded-2xl p-3 text-center">
+                    <p id="stat-cards" class="text-xl font-black text-emerald-300">0</p>
+                    <p class="text-[11px] text-slate-400 font-bold">بطاقات مضافة</p>
+                </div>
+            </div>
+
+            <div class="grid grid-cols-3 gap-2">
+                <button data-tab="rooms" onclick="switchTab('rooms')" class="tab-btn chip rounded-xl px-2 py-2.5 text-[12px] font-black border border-[#2A3550]">الغرف</button>
+                <button data-tab="cards" onclick="switchTab('cards')" class="tab-btn chip rounded-xl px-2 py-2.5 text-[12px] font-black border border-[#2A3550]">البطاقات</button>
+                <button data-tab="words" onclick="switchTab('words')" class="tab-btn chip rounded-xl px-2 py-2.5 text-[12px] font-black border border-[#2A3550]">كلمات ممنوعة</button>
+            </div>
+
+            <!-- الغرف -->
+            <div id="tab-rooms" class="space-y-2">
+                <p class="text-[11px] text-slate-400 px-1">الغرف مرتبة من الأحدث. المسح نهائي.</p>
+                <div id="rooms-list" class="space-y-2"></div>
+            </div>
+
+            <!-- البطاقات -->
+            <div id="tab-cards" class="space-y-2 hidden">
+                <p class="text-[11px] text-slate-400 px-1">كل البطاقات اللي اتضافت من اللاعبين في كل الغرف. المسح بيشيلها من الغرفة بس، مش من جهاز اللي كتبها.</p>
+                <div id="cards-list" class="space-y-2"></div>
+            </div>
+
+            <!-- الكلمات الممنوعة -->
+            <div id="tab-words" class="space-y-3 hidden">
+                <div class="card rounded-2xl p-4 space-y-3">
+                    <p class="text-[12px] text-slate-300 leading-relaxed">
+                        كلمة في كل سطر. اللعبة بتمنع أي بطاقة جديدة تحتوي واحدة منها (مقارنة بعد تبسيط الحروف: أ/إ/آ ← ا، ة ← ه، ى ← ي، وبدون تشكيل).
+                    </p>
+                    <textarea id="words-input" rows="8" placeholder="مثال:&#10;كلمة&#10;كلمة تانية" class="w-full bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-[13px] leading-relaxed outline-none focus:border-indigo-400"></textarea>
+                    <div class="flex items-center justify-between gap-2">
+                        <p id="words-count" class="text-[11px] text-slate-400">0 كلمة</p>
+                        <button onclick="saveWords()" class="btn px-4 py-2.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-black">حفظ القائمة</button>
+                    </div>
+                </div>
+            </div>
+        </section>
+
+        <p id="footer-note" class="text-center text-[10px] text-slate-500 pt-2">تحدي الشلة • لوحة إدارة</p>
+    </main>
+
+    <div id="toast" class="fixed bottom-4 inset-x-4 z-50 hidden">
+        <div id="toast-body" class="max-w-md mx-auto rounded-2xl px-4 py-3 text-sm font-bold text-center shadow-2xl"></div>
+    </div>
+
+    <script type="module">
+        // ==========================================
+        // الإعدادات
+        // ==========================================
+        const ADMIN_UID = 'PUT_ADMIN_UID_HERE';
+
+        const APP_ID = 'tahadi-alshilla-app';
+        const FIREBASE_CONFIG = {
+            apiKey: 'AIzaSyDDtFsSk2d4E4UiuK3IKkI_XOby7y3GK0c',
+            authDomain: 'game-b49c7.firebaseapp.com',
+            projectId: 'game-b49c7',
+            storageBucket: 'game-b49c7.firebasestorage.app',
+            messagingSenderId: '822817966814',
+            appId: '1:822817966814:web:83143a4a9a7538cf1e904f'
+        };
+        const ROOMS_COLLECTION = ['artifacts', APP_ID, 'public', 'data', 'rooms'];
+        const CONFIG_DOC = ['artifacts', APP_ID, 'public', 'data', 'config', 'moderation'];
+
+        const PHASE_LABELS = {
+            lobby: 'في اللوبي',
+            wheel: 'عجلة البداية',
+            choice: 'اختيار البطاقة',
+            team_author: 'كتابة بطاقة',
+            card: 'بطاقة شغالة',
+            handoff: 'تمرير الدور',
+            finished: 'خلصت',
+            exhausted: 'خلصت بطاقاته'
+        };
+
+        let firestore = null;
+        let rooms = [];
+        let bannedWords = [];
+        let currentUid = '';
+        let loading = false;
+
+        // __TEST_ANCHOR__
+
+        // ==========================================
+        // أدوات صغيرة
+        // ==========================================
+        function toast(msg, kind) {
+            const box = document.getElementById('toast');
+            const body = document.getElementById('toast-body');
+            const colors = {
+                ok: 'bg-emerald-500 text-slate-950',
+                err: 'bg-rose-500 text-white',
+                info: 'bg-indigo-500 text-white'
+            };
+            body.className = 'max-w-md mx-auto rounded-2xl px-4 py-3 text-sm font-bold text-center shadow-2xl ' + (colors[kind] || colors.info);
+            body.textContent = msg;
+            box.classList.remove('hidden');
+            clearTimeout(toast._t);
+            toast._t = setTimeout(() => box.classList.add('hidden'), 3200);
+        }
+
+        function esc(v) {
+            return String(v == null ? '' : v).replace(/[&<>"']/g, ch => ({
+                '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
+            }[ch]));
+        }
+
+        function fmtAgo(ms) {
+            if (!ms || !Number.isFinite(ms)) return 'غير معروف';
+            const diff = Date.now() - ms;
+            if (diff < 0) return 'الآن';
+            const mins = Math.floor(diff / 60000);
+            if (mins < 1) return 'الآن';
+            if (mins < 60) return 'من ' + mins + ' دقيقة';
+            const hours = Math.floor(mins / 60);
+            if (hours < 24) return 'من ' + hours + ' ساعة';
+            const days = Math.floor(hours / 24);
+            if (days === 1) return 'من يوم';
+            if (days < 30) return 'من ' + days + ' يوم';
+            const d = new Date(ms);
+            return d.toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+        }
+
+        function playersOf(room) {
+            return Array.isArray(room && room.players) ? room.players : [];
+        }
+
+        function hostNameOf(room) {
+            const host = playersOf(room).find(p => p && p.id === room.hostId);
+            if (host && host.name) return host.name;
+            const first = playersOf(room)[0];
+            return (first && first.name) ? first.name : 'غير معروف';
+        }
+
+        function cardsOf(room, kind) {
+            const list = kind === 'challenge' ? room.customChallenges : room.customQuestions;
+            return Array.isArray(list) ? list.filter(c => c && typeof c === 'object') : [];
+        }
+
+        function authorNameOf(room, card) {
+            const p = playersOf(room).find(x => x && x.id === card.authorId);
+            if (p && p.name) return p.name;
+            return 'غير معروف';
+        }
+
+        // ==========================================
+        // التبويبات والعرض
+        // ==========================================
+        window.switchTab = (tab) => {
+            ['rooms', 'cards', 'words'].forEach(t => {
+                const panel = document.getElementById('tab-' + t);
+                const btn = document.querySelector('.tab-btn[data-tab="' + t + '"]');
+                if (panel) panel.classList.toggle('hidden', t !== tab);
+                if (btn) {
+                    const active = t === tab;
+                    btn.classList.toggle('bg-indigo-500', active);
+                    btn.classList.toggle('text-slate-950', active);
+                    btn.classList.toggle('border-indigo-400', active);
+                    btn.classList.toggle('chip', !active);
+                }
+            });
+        };
+
+        function renderStats() {
+            const totalPlayers = rooms.reduce((sum, r) => sum + playersOf(r).length, 0);
+            const totalCards = rooms.reduce((sum, r) => sum + cardsOf(r, 'question').length + cardsOf(r, 'challenge').length, 0);
+            document.getElementById('stat-rooms').textContent = String(rooms.length);
+            document.getElementById('stat-players').textContent = String(totalPlayers);
+            document.getElementById('stat-cards').textContent = String(totalCards);
+        }
+
+        function renderRooms() {
+            const box = document.getElementById('rooms-list');
+            if (!rooms.length) {
+                box.innerHTML = '<p class="card rounded-2xl p-5 text-center text-[12px] text-slate-400">مفيش غرف موجودة دلوقتي.</p>';
+                return;
+            }
+            box.innerHTML = rooms.map(r => {
+                const code = esc(r.roomCode || r.code || '؟');
+                const phase = PHASE_LABELS[r.phase] || esc(r.phase || 'غير معروف');
+                const count = playersOf(r).length;
+                const cards = cardsOf(r, 'question').length + cardsOf(r, 'challenge').length;
+                return '<div class="card rounded-2xl p-3.5 space-y-2">' +
+                    '<div class="flex items-start justify-between gap-2">' +
+                        '<div class="space-y-1 min-w-0">' +
+                            '<p class="text-sm font-black mono text-indigo-300">' + code + '</p>' +
+                            '<p class="text-[11px] text-slate-300">المنشئ: <span class="font-bold">' + esc(hostNameOf(r)) + '</span></p>' +
+                        '</div>' +
+                        '<button data-room="' + esc(r.__code) + '" onclick="deleteRoom(this)" class="btn shrink-0 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black">مسح</button>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-1.5 text-[10px]">' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + phase + '</span>' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + count + ' لاعب</span>' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + cards + ' بطاقة مضافة</span>' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] text-slate-400">' + esc(fmtAgo(r.savedAt)) + '</span>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function renderCards() {
+            const box = document.getElementById('cards-list');
+            const rows = [];
+            rooms.forEach(r => {
+                ['question', 'challenge'].forEach(kind => {
+                    cardsOf(r, kind).forEach(card => {
+                        rows.push({ room: r, card, kind });
+                    });
+                });
+            });
+            rows.sort((a, b) => String(a.room.__code).localeCompare(String(b.room.__code)));
+            if (!rows.length) {
+                box.innerHTML = '<p class="card rounded-2xl p-5 text-center text-[12px] text-slate-400">مفيش بطاقات مضافة لسه.</p>';
+                return;
+            }
+            box.innerHTML = rows.map(({ room, card, kind }) => {
+                const label = kind === 'challenge' ? 'تحدي' : 'سؤال';
+                const color = kind === 'challenge' ? 'text-pink-300' : 'text-emerald-300';
+                return '<div class="card rounded-2xl p-3.5 space-y-2">' +
+                    '<div class="flex items-start justify-between gap-2">' +
+                        '<p class="text-[13px] font-bold leading-relaxed min-w-0 break-words">' + esc(card.text || '') + '</p>' +
+                        '<button data-room="' + esc(room.__code) + '" data-card="' + esc(card.id) + '" data-kind="' + kind + '" onclick="deleteCard(this)" class="btn shrink-0 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black">مسح</button>' +
+                    '</div>' +
+                    '<div class="flex flex-wrap gap-1.5 text-[10px]">' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] ' + color + '">' + label + '</span>' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] mono">' + esc(room.roomCode || room.__code) + '</span>' +
+                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + esc(authorNameOf(room, card)) + '</span>' +
+                    '</div>' +
+                '</div>';
+            }).join('');
+        }
+
+        function renderWords() {
+            document.getElementById('words-input').value = bannedWords.join('\n');
+            document.getElementById('words-count').textContent = bannedWords.length + ' كلمة';
+        }
+
+        function renderAll() {
+            renderStats();
+            renderRooms();
+            renderCards();
+            renderWords();
+        }
+
+        // ==========================================
+        // أفعال
+        // ==========================================
+        window.copyUid = async () => {
+            const text = currentUid || '';
+            if (!text) return;
+            try {
+                await navigator.clipboard.writeText(text);
+                toast('اتنسخ', 'ok');
+            } catch (e) {
+                const box = document.getElementById('uid-box');
+                const range = document.createRange();
+                range.selectNodeContents(box);
+                const sel = window.getSelection();
+                sel.removeAllRanges();
+                sel.addRange(range);
+                toast('حدد المعرّف وانسخه يدوي', 'info');
+            }
+        };
+
+        window.deleteRoom = async (btn) => {
+            const code = btn.getAttribute('data-room');
+            if (!code) return;
+            if (!confirm('مسح الغرفة "' + code + '" نهائي؟ مفيش رجوع.')) return;
+            btn.disabled = true;
+            try {
+                const { doc, deleteDoc } = window.__fb;
+                await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code));
+                toast('اتمسحت الغرفة ' + code, 'ok');
+                await refreshAll();
+            } catch (err) {
+                btn.disabled = false;
+                toast('تعذّر المسح: ' + (err && err.code ? err.code : 'خطأ'), 'err');
+            }
+        };
+
+        window.deleteCard = async (btn) => {
+            const code = btn.getAttribute('data-room');
+            const cardId = btn.getAttribute('data-card');
+            const kind = btn.getAttribute('data-kind');
+            if (!code || !cardId) return;
+            if (!confirm('مسح البطاقة دي من الغرفة؟')) return;
+            btn.disabled = true;
+            try {
+                const { doc, updateDoc } = window.__fb;
+                const room = rooms.find(r => r.__code === code);
+                if (!room) throw new Error('room-missing');
+                const field = kind === 'challenge' ? 'customChallenges' : 'customQuestions';
+                const current = Array.isArray(room[field]) ? room[field] : [];
+                const next = current.filter(c => !(c && c.id === cardId));
+                await updateDoc(doc(firestore, ...ROOMS_COLLECTION, code), { [field]: next });
+                toast('اتمسحت البطاقة', 'ok');
+                await refreshAll();
+            } catch (err) {
+                btn.disabled = false;
+                toast('تعذّر المسح: ' + (err && err.code ? err.code : 'خطأ'), 'err');
+            }
+        };
+
+        window.saveWords = async () => {
+            const raw = document.getElementById('words-input').value || '';
+            const list = Array.from(new Set(
+                raw.split('\n').map(w => w.trim()).filter(w => w.length >= 2)
+            )).slice(0, 500);
+            try {
+                const { doc, setDoc, serverTimestamp } = window.__fb;
+                await setDoc(doc(firestore, ...CONFIG_DOC), { bannedWords: list, updatedAt: serverTimestamp() }, { merge: true });
+                bannedWords = list;
+                renderWords();
+                toast('اتحفظت ' + list.length + ' كلمة', 'ok');
+            } catch (err) {
+                toast('تعذّر الحفظ: ' + (err && err.code ? err.code : 'خطأ'), 'err');
+            }
+        };
+
+        window.refreshAll = async () => {
+            if (!firestore || loading) return;
+            loading = true;
+            const btn = document.getElementById('btn-refresh');
+            btn.textContent = 'بيحمّل...';
+            try {
+                const { collection, getDocs, doc, getDoc } = window.__fb;
+                const snap = await getDocs(collection(firestore, ...ROOMS_COLLECTION));
+                rooms = snap.docs.map(d => {
+                    const data = d.data() || {};
+                    data.__code = d.id;
+                    return data;
+                });
+                rooms.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+
+                try {
+                    const cfg = await getDoc(doc(firestore, ...CONFIG_DOC));
+                    const words = cfg.exists() ? (cfg.data() || {}).bannedWords : [];
+                    bannedWords = Array.isArray(words) ? words.filter(w => typeof w === 'string') : [];
+                } catch (e) {
+                    bannedWords = bannedWords || [];
+                }
+
+                renderAll();
+            } catch (err) {
+                const code = err && err.code ? err.code : 'error';
+                const msg = code === 'permission-denied'
+                    ? 'مفيش صلاحية للقراءة. لازم القواعد المنشورة تحتوي معرّفك في isAdmin().'
+                    : 'تعذّر التحميل: ' + code;
+                toast(msg, 'err');
+                document.getElementById('rooms-list').innerHTML =
+                    '<p class="card rounded-2xl p-4 text-center text-[12px] text-rose-300">' + esc(msg) + '</p>';
+                document.getElementById('cards-list').innerHTML = '';
+            } finally {
+                loading = false;
+                btn.textContent = 'تحديث';
+            }
+        };
+
+        // ==========================================
+        // الإقلاع
+        // ==========================================
+        function setGate(message) {
+            document.getElementById('dash').classList.add('hidden');
+            const gate = document.getElementById('gate');
+            gate.classList.remove('hidden');
+            if (message) document.getElementById('gate-msg').textContent = message;
+        }
+
+        async function boot() {
+            const stateEl = document.getElementById('auth-state');
+            const uidBox = document.getElementById('uid-box');
+            try {
+                const lib = window.__fb;
+                const app = lib.initializeApp(FIREBASE_CONFIG);
+                const auth = lib.getAuth(app);
+                firestore = lib.getFirestore(app);
+                await lib.signInAnonymously(auth);
+                currentUid = (auth.currentUser && auth.currentUser.uid) || '';
+                uidBox.textContent = currentUid || 'مفيش';
+                stateEl.textContent = 'متصل';
+                stateEl.className = 'text-[11px] text-emerald-300 leading-tight';
+
+                if (!ADMIN_UID || ADMIN_UID === 'PUT_ADMIN_UID_HERE') {
+                    setGate('المعرّف الأدمن لسه مش متسجّل في الصفحة. ابعت المعرّف اللي فوق عشان يتثبّت.');
+                    return;
+                }
+                if (currentUid !== ADMIN_UID) {
+                    setGate('المعرّف اللي فوق مش مطابق لمعرّف الأدمن المسجّل. لو ده جهاز تاني، ابعت المعرّف بتاعه.');
+                    return;
+                }
+                document.getElementById('gate').classList.add('hidden');
+                document.getElementById('dash').classList.remove('hidden');
+                switchTab('rooms');
+                await refreshAll();
+            } catch (err) {
+                stateEl.textContent = 'تعذّر الاتصال';
+                stateEl.className = 'text-[11px] text-rose-300 leading-tight';
+                uidBox.textContent = 'لا يوجد';
+                setGate('تعذّر تسجيل الدخول لخدمة الغرف: ' + (err && err.message ? err.message : 'خطأ'));
+            }
+        }
+
+        // مكتبة فايربيز
+        Promise.all([
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js'),
+            import('https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js')
+        ]).then(([appMod, authMod, dbMod]) => {
+            window.__fb = { ...appMod, ...authMod, ...dbMod };
+            boot();
+        }).catch(err => {
+            document.getElementById('auth-state').textContent = 'تعذّر تحميل مكتبة فايربيز';
+            setGate('تعذّر تحميل مكتبة فايربيز. تأكد من الإنترنت وجرّب تحديث الصفحة.');
+        });
+    </script>
+</body>
+</html>
