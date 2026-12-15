@@ -674,6 +674,10 @@
                 <label id="turn-card-group-wrap" class="hidden block text-xs text-slate-300 font-bold">اسحب من مجموعة
                     <select id="turn-card-group" class="mt-1 w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-white text-xs"></select>
                 </label>
+                <label id="turn-personal-card-wrap" class="hidden block text-xs text-slate-300 font-bold">بطاقة من بطاقاتي
+                    <select id="turn-personal-card" class="mt-1 w-full rounded-xl bg-slate-900 border border-slate-700 px-3 py-2 text-white text-xs" onchange="choosePersonalTurnOption()"></select>
+                    <span id="turn-personal-card-note" class="mt-1 block text-[11px] text-slate-400"></span>
+                </label>
                 <!-- 3 Interactive Choice Buttons -->
                 <div id="choice-buttons-container" class="grid grid-cols-1 sm:grid-cols-3 gap-3.5">
                     <!-- Option 1: Questions -->
@@ -4139,6 +4143,29 @@
         function groupOptions(groups) {
             return groups.map(group => `<option value="${esc(group)}">${esc(group)}</option>`).join('');
         }
+        const comparableCardText = value => String(value ?? '').normalize('NFC').replace(/\s+/g, ' ').trim();
+        function cardContentKey(card, inRoom = false) {
+            const text = comparableCardText;
+            const rule = card.validationRule || {};
+            const answer = text(card.answer);
+            const hint = text(card.hint);
+            return JSON.stringify([text(card.text), card.cardType === 'challenge' ? 'c' : 'q', Number(card.level) || 1,
+                cardGroup(card), hint === 'فكر جيداً قبل الإجابة!' ? '' : hint, answer === 'إجابة مفتوحة' ? '' : answer,
+                Array.isArray(card.options) ? card.options.map(text) : [],
+                rule.type || 'words', Number(rule.minCount) || 3, text(rule.expected), text(rule.expectedWord), text(rule.letter), text(rule.forbidden),
+                inRoom ? text(card.authorId) : '', inRoom ? text(card.targetId) : '']);
+        }
+        function uniqueCardRows(cards, inRoom = false) {
+            const byId = new Map();
+            for (const c of cards || []) if (c?.id && c.text) byId.set(c.id, c);
+            const byContent = new Map();
+            for (const card of byId.values()) {
+                const key = cardContentKey(card, inRoom);
+                const first = byContent.get(key);
+                if (!first || ((first.copyKey || first.borrowed) && !(card.copyKey || card.borrowed))) byContent.set(key, card);
+            }
+            return [...byContent.values()];
+        }
         function deletedCardIds() {
             try {
                 const ids = JSON.parse(localStorage.getItem('tahadi_deleted_cards') || '[]');
@@ -4147,8 +4174,19 @@
         }
         function markPersonalCardDeleted(id, copyKey) {
             const deleted = deletedCardIds();
+            const mine = loadMyCards();
+            const all = [...mine.questions, ...mine.challenges];
+            const selected = all.find(c => c.id === id);
             deleted.add(id);
             if (copyKey) deleted.add(copyKey);
+            // ممكن نسختين قدام بنفس المحتوى يبقوا ظاهرين كسطر واحد. الحذف يشيل النسخ المطابقة بس.
+            if (selected) {
+                const key = cardContentKey(selected);
+                for (const c of all) if (cardContentKey(c) === key) {
+                    deleted.add(c.id);
+                    if (c.copyKey) deleted.add(c.copyKey);
+                }
+            }
             try {
                 localStorage.setItem('tahadi_deleted_cards', JSON.stringify([...deleted]));
                 const mine = loadMyCards();
@@ -4187,7 +4225,10 @@
                 const mergeMine = (existing, roomCards) => {
                     const byId = new Map((existing || []).map(c => [c.id, c]));
                     (roomCards || []).forEach(c => {
-                        if (c && !c.targetId && c.authorId && c.authorId === myDevicePlayerId && roomCardChangedForLibrary(c)) byId.set(c.id, c);
+                        if (c && !c.targetId && c.authorId && c.authorId === myDevicePlayerId && roomCardChangedForLibrary(c)) {
+                            const own = byId.get(c.id);
+                            byId.set(c.id, own?.copyKey ? {...c, copyKey:own.copyKey, borrowed:!!own.borrowed} : c);
+                        }
                     });
                     return Array.from(byId.values());
                 };
@@ -4203,7 +4244,9 @@
         const LIBRARY_MAX_DELETED = 5000;
         let libraryApplying = false, libraryJoining = false, librarySyncing = false, libraryAgain = false;
         let libraryRevision = 0, libraryTimer = null, libraryStatus = '';
-        let libraryShowCode = false;
+        const LIBRARY_ARCHIVE_PREFIX = 'tahadi_library_archive:';
+        let seedRoomLibraryOnRestore = false;
+        let libraryBootstrapPending = libraryCodeFromHash(location.hash) !== null;
         const roomLibrarySeen = new Map();
 
         function libraryName(value) {
@@ -4276,6 +4319,7 @@
                     refreshCardIndex(); updateMyCardsUI(); updateBankCounterUI();
                 }
                 if (document.getElementById('my-cards-results')) updateMyCardsList();
+                if (gameState.phase === 'choice' && gameState.mode === 'online') renderGameUI();
             } finally { libraryApplying = false; }
         }
         function roomCardChangedForLibrary(card) {
@@ -4312,7 +4356,7 @@
         }
         async function syncPersonalLibrary() {
             const link = readLibraryLink();
-            if (!link || libraryJoining) return;
+            if (!link || libraryJoining || libraryBootstrapPending) return;
             if (librarySyncing) { libraryAgain = true; return; }
             librarySyncing = true;
             let watchRevision = libraryRevision;
@@ -4364,106 +4408,219 @@
                 }
             }
         }
-        async function joinLibrary(mode, text, dataSize) {
-            if (libraryJoining || librarySyncing || readLibraryLink()) return;
-            const name = mode === 'new' ? libraryName(text) : '';
-            const code = mode === 'new' ? '' : String(text || '').trim();
-            if (mode === 'new' ? !name : !LIBRARY_CODE.test(code)) {
-                setLibraryStatus(mode === 'new' ? 'اكتب الاسم اللي تحب يظهر.' : 'الكود مش بالشكل المطلوب. انسخه كامل زي ما ظهر لك.'); return;
+        const librarySnapshotKeys = [LIBRARY_LINK_KEY, 'tahadi_custom_cards', 'tahadi_deleted_cards'];
+        function libraryDeviceSnapshot() {
+            return librarySnapshotKeys.map(key => localStorage.getItem(key));
+        }
+        function restoreLibraryDeviceSnapshot(snapshot) {
+            for (const [i,key] of librarySnapshotKeys.entries()) {
+                if (typeof snapshot[i] === 'string') localStorage.setItem(key, snapshot[i]);
+                else localStorage.removeItem(key);
+            }
+        }
+        function archiveLibraryDeviceState(link, snapshot) {
+            const key = LIBRARY_ARCHIVE_PREFIX + (link?.code || 'local');
+            localStorage.setItem(key, JSON.stringify({name:link?.name || 'بطاقات الجهاز', snapshot}));
+        }
+        function readLibraryArchive(code) {
+            try {
+                const archive = JSON.parse(localStorage.getItem(LIBRARY_ARCHIVE_PREFIX + code) || 'null');
+                return Array.isArray(archive?.snapshot) && archive.snapshot.length === librarySnapshotKeys.length ? archive : null;
+            } catch (err) { return null; }
+        }
+        function availableLibraryArchives(current) {
+            const archives = [];
+            for (let i = 0; i < localStorage.length; i++) {
+                const key = localStorage.key(i);
+                if (!key?.startsWith(LIBRARY_ARCHIVE_PREFIX)) continue;
+                const code = key.slice(LIBRARY_ARCHIVE_PREFIX.length);
+                if (code === current?.code || (code !== 'local' && !LIBRARY_CODE.test(code))) continue;
+                const entry = readLibraryArchive(code);
+                if (entry) archives.push({code, name:libraryName(entry.name) || 'مكتبة سابقة'});
+            }
+            return archives;
+        }
+        function seedRoomLibraryCards() {
+            if (gameState.mode !== 'online') return;
+            for (const c of [...(gameState.customQuestions || []), ...(gameState.customChallenges || [])]) {
+                if (c.authorId === myDevicePlayerId) roomCardChangedForLibrary(c);
+            }
+        }
+        function refreshPersonalLibraryDeck() {
+            if (gameState.mode !== 'online') {
+                const mine = loadMyCards();
+                gameState.customQuestions = mine.questions;
+                gameState.customChallenges = mine.challenges;
+                refreshCardIndex(); updateMyCardsUI(); updateBankCounterUI();
+            } else seedRoomLibraryCards();
+            if (document.getElementById('my-cards-results')) updateMyCardsList();
+            if (gameState.phase === 'choice' && gameState.mode === 'online') renderGameUI();
+        }
+        function libraryCodeFromHash(hash) {
+            const raw = String(hash || '').replace(/^#/, '');
+            if (!raw.startsWith('library=')) return null;
+            return raw.slice('library='.length);
+        }
+        function libraryAddress(code) {
+            const page = new URL(location.pathname, location.origin);
+            page.hash = 'library=' + code;
+            return page.href;
+        }
+        function activationLabel() {
+            return libraryName(localStorage.getItem('tahadi_device_player_name'));
+        }
+        async function joinLibrary(mode, text) {
+            if (libraryJoining || librarySyncing) {
+                setLibraryStatus('فيه مزامنة شغالة دلوقتي. استنى ثواني وجرّب تاني.'); return false;
+            }
+            const active = readLibraryLink();
+            const name = mode === 'new' ? (activationLabel() || libraryName(text) || 'لاعب') : '';
+            const code = mode === 'existing' ? String(text || '').trim() : '';
+            if (mode === 'existing' && !LIBRARY_CODE.test(code)) {
+                setLibraryStatus('الكود مش بالشكل المطلوب. انسخه كامل زي ما ظهر لك.'); return false;
+            }
+            if (mode === 'new' && active) return false;
+            if (mode === 'existing' && active?.code === code) {
+                await syncPersonalLibrary(); return true;
+            }
+            const mine = loadMyCards();
+            const hasLocal = mine.questions.length + mine.challenges.length > 0 || deletedCardIds().size > 0;
+            if (mode !== 'new' && (active || hasLocal)) {
+                const message = active ? 'تفتح مكتبة تانية؟ مكتبتك الحالية وتغييراتها هيفضلوا محفوظين على الجهاز ده.'
+                    : 'تفتح المكتبة دي؟ بطاقات الجهاز الحالية هتفضل محفوظة لوحدها، ومش هتتبعت للمكتبة دي.';
+                if (!window.confirm(message)) { setLibraryStatus('ما غيّرناش المكتبة الحالية.'); return false; }
             }
             libraryJoining = true;
             setLibraryStatus('ثواني، بنتصل بالسيرفر…');
+            let previous = null;
             try {
-                await ensureLibraryFirestore();
-                let linked, content;
+                if (mode !== 'local') await ensureLibraryFirestore();
                 if (mode === 'new') {
-                    if (typeof crypto?.getRandomValues !== 'function') throw new Error('library-unavailable');
                     const chosen = newLibraryCode();
-                    content = captureLibrary();
+                    const content = captureLibrary();
                     await runTransaction(db, async tx => {
                         const ref = libraryRef(chosen);
                         if ((await tx.get(ref)).exists()) throw new Error('library-collision');
                         tx.set(ref, {name, ...content, version:1, lastAt:serverTimestamp()});
                     });
-                    linked = {code:chosen, name, version:1, dirty:JSON.stringify(content) !== JSON.stringify(captureLibrary())};
+                    writeLibraryLink({code:chosen, name, version:1, dirty:JSON.stringify(content) !== JSON.stringify(captureLibrary())});
+                    seedRoomLibraryCards();
+                    libraryStatus = 'مكتبتك اتفعلت. احفظ اللينك ده برا المتصفح.';
                 } else {
-                    const snap = await withTimeout(getDocFromServer(libraryRef(code)), 8000, 'تعذر فتح المكتبة');
-                    if (!snap.exists()) { setLibraryStatus('الكود ده مالوش مكتبة. راجعه وجرب تاني.'); return; }
-                    const remote = snap.data();
-                    // فتح كود موجود مايبعتش بطاقات الجهاز للكود على طول. لو فيه بطاقات محلية،
-                    // بنطلب موافقة صريحة على ضمّها قبل ما نربط الجهاز.
-                    if (dataSize && !window.confirm('هنضم بطاقات الجهاز ده للمكتبة اللي هتفتحها. تكمل؟')) {
-                        setLibraryStatus('فتح المكتبة اتلغى. مفيش حاجة اتبعتت.'); return;
+                    const archived = readLibraryArchive(mode === 'local' ? 'local' : code);
+                    let remote = null;
+                    if (mode !== 'local') {
+                        const snap = await withTimeout(getDocFromServer(libraryRef(code)), 8000, 'تعذر فتح المكتبة');
+                        if (!snap.exists()) { setLibraryStatus('الكود ده مالوش مكتبة. راجعه وجرب تاني.'); return false; }
+                        remote = snap.data();
+                    } else if (!archived) return false;
+                    if ((readLibraryLink()?.code || '') !== (active?.code || '')) {
+                        setLibraryStatus('المكتبة اتغيّرت على الجهاز. افتح اللينك مرة تانية.'); return false;
                     }
-                    const local = captureLibrary();
-                    const original = libraryContent(remote.cards, remote.deleted);
-                    content = libraryContent([...original.cards, ...local.cards], [...original.deleted, ...local.deleted]);
-                    linked = {code, name:libraryName(remote.name), version:remote.version, dirty:JSON.stringify(content) !== JSON.stringify(original)};
+                    const snapshot = libraryDeviceSnapshot();
+                    // الأول احفظ النسخة الحالية كاملة، بما فيها أي تعديل لسه ماوصلش للسيرفر.
+                    if (active || hasLocal) archiveLibraryDeviceState(active, snapshot);
+                    previous = snapshot;
+                    if (archived) restoreLibraryDeviceSnapshot(archived.snapshot);
+                    else restoreLibraryDeviceSnapshot([null,null,null]);
+                    if (remote) {
+                        const parked = readLibraryLink();
+                        const restorePending = parked?.code === code && !!parked.dirty;
+                        writeLibraryLink({code, name:libraryName(remote.name), version:restorePending ? parked.version : remote.version, dirty:restorePending});
+                        if (!restorePending) applyLibrary(libraryContent(remote.cards, remote.deleted));
+                        libraryStatus = restorePending ? 'رجّعنا مكتبتك والتغييرات اللي لسه ما اتزامنتش.' : 'مكتبتك اتفتحت على الجهاز ده.';
+                    } else libraryStatus = 'رجّعنا بطاقات الجهاز.';
+                    roomLibrarySeen.clear();
+                    if (gameState.mode === 'online') seedRoomLibraryCards();
+                    else if (remote && !active) seedRoomLibraryOnRestore = true;
+                    else if (remote && active?.code !== code) seedRoomLibraryOnRestore = true;
+                    refreshPersonalLibraryDeck();
+                    previous = null;
                 }
-                writeLibraryLink(linked);
-                for (const c of [...(gameState.customQuestions || []), ...(gameState.customChallenges || [])]) {
-                    if (gameState.mode === 'online' && c.authorId === myDevicePlayerId) roomCardChangedForLibrary(c);
-                }
-                if (mode !== 'new') applyLibrary(content);
-                libraryShowCode = mode === 'new';
-                libraryStatus = mode === 'new' ? 'احتفظ بالكود؛ هتحتاجه عشان تفتح بطاقاتك على جهاز تاني.' : 'مكتبتك اتفتحت على الجهاز ده.';
                 renderLibraryPanel();
+                return true;
             } catch (err) {
+                if (previous) {
+                    try { restoreLibraryDeviceSnapshot(previous); refreshPersonalLibraryDeck(); } catch (restoreErr) { /* النسخة السابقة محفوظة في الأرشيف */ }
+                }
                 setLibraryStatus(libraryError(err));
+                return false;
             } finally {
                 libraryJoining = false;
                 if (readLibraryLink()?.dirty) void syncPersonalLibrary();
             }
         }
+        async function openLibraryFromLink(code) {
+            const opened = await joinLibrary('existing', code);
+            if (libraryStatus) showToast(libraryStatus, opened ? 'success' : 'info');
+            return opened;
+        }
         function renderLibraryPanel() {
             const panel = document.getElementById('personal-library-panel');
             if (!panel) return;
             const link = readLibraryLink();
+            const name = activationLabel();
+            const archives = availableLibraryArchives(link);
             const field = 'w-full rounded-xl bg-slate-950 border border-slate-700 px-3 py-2 text-xs text-white';
             const btn = 'rounded-xl border border-indigo-400/40 bg-indigo-500/15 px-3 py-2 text-xs text-indigo-200 font-bold';
-            panel.innerHTML = `<details class="rounded-xl border border-slate-700 bg-slate-900/65 p-3 text-xs" ${link ? 'open' : ''}>
-                <summary class="cursor-pointer font-extrabold text-indigo-200">مكتبتي على أكتر من جهاز${link ? ' • ' + esc(link.name) : ''}</summary>
-                <div class="mt-2 space-y-3">
-                ${link ? `<p class="text-slate-300">احتفظ بالكود عشان تفتح مكتبتك على جهاز تاني. متبعتوش لحد مش عايزه يغيّر بطاقاتك.</p>
-                    ${libraryShowCode ? `<input id="personal-library-code-view" class="${field} text-center font-mono" dir="ltr" aria-label="كود المكتبة" readonly>` : ''}
-                    <div class="flex flex-wrap gap-2"><button type="button" id="personal-library-reveal" class="${btn}">${libraryShowCode ? 'اخفِ الكود' : 'اظهر الكود'}</button>
-                    ${libraryShowCode ? `<button type="button" id="personal-library-copy" class="${btn}">انسخ الكود</button>` : ''}
-                    <button type="button" id="personal-library-sync" class="${btn}">زامن دلوقتي</button></div>`
-                    : `<p class="font-bold leading-relaxed text-amber-200">بطاقاتك هتتحفظ على السيرفر، الأدمن يقدر يشوفها، وأي حد معاه كودك يقدر يشوفها ويغيّرها.</p>
-                    <p class="text-slate-300">اختياري. تقدر تلعب وتحتفظ ببطاقاتك على الجهاز من غير ما تفعّل المكتبة.</p>
-                    <form id="personal-library-create" class="space-y-1.5">
-                        <label for="personal-library-name" class="block text-slate-300">الاسم اللي تحب يظهر</label>
-                        <div class="flex flex-wrap gap-1.5"><input id="personal-library-name" class="${field} flex-1 min-w-[10rem]" maxlength="60" required autocomplete="off" dir="auto">
-                        <button class="${btn}" type="submit">فعّل المكتبة</button></div>
-                    </form>
-                    <form id="personal-library-open" class="space-y-1.5">
-                        <label for="personal-library-code" class="block text-slate-300">معاك كود من جهاز تاني؟</label>
-                        <div class="flex flex-wrap gap-1.5"><input id="personal-library-code" class="${field} flex-1 min-w-[10rem] font-mono" required maxlength="40" spellcheck="false" autocapitalize="none" autocomplete="off" dir="ltr">
-                        <button class="${btn}" type="submit">افتح مكتبتي</button></div>
+            panel.innerHTML = `<section class="rounded-xl border border-slate-700 bg-slate-900/65 p-3 text-xs space-y-2">
+                <p class="font-extrabold text-indigo-200">مكتبتي على أكتر من جهاز${link ? ' • ' + esc(link.name) : ''}</p>
+                ${link ? `<div class="flex flex-wrap items-center gap-2"><p class="flex-1 text-slate-300 leading-relaxed">احفظ لينك مكتبتك برا المتصفح.</p>
+                    <button type="button" id="personal-library-copy" class="${btn}">انسخ</button></div>
+                    <input id="personal-library-address" class="hidden ${field} font-mono" dir="ltr" aria-label="لينك المكتبة" readonly>
+                    <p class="text-[11px] text-slate-400">كود المكتبة: <code id="personal-library-code-view" dir="ltr" class="text-indigo-100 break-all select-all"></code></p>
+                    <button type="button" id="personal-library-sync" class="text-[11px] text-indigo-200">زامن دلوقتي</button>`
+                    : `<form id="personal-library-create" class="flex flex-wrap items-center gap-2">
+                        ${name ? '' : `<input id="personal-library-name" value="لاعب" class="${field} flex-1 min-w-[7rem]" maxlength="60" aria-label="اسم المكتبة" autocomplete="off" dir="auto">`}
+                        <button class="${btn}" type="submit">فعّل المكتبة</button>
                     </form>`}
+                <details class="text-slate-300"><summary class="cursor-pointer text-indigo-200">معاك كود؟</summary>
+                    <form id="personal-library-open" class="mt-2 flex flex-wrap gap-1.5">
+                        <input id="personal-library-code" class="${field} flex-1 min-w-[10rem] font-mono" aria-label="كود المكتبة" placeholder="الصق الكود" required maxlength="40" spellcheck="false" autocapitalize="none" autocomplete="off" dir="ltr">
+                        <button class="${btn}" type="submit">افتح</button>
+                    </form>
+                </details>
+                ${archives.length ? `<details class="text-slate-300"><summary class="cursor-pointer text-indigo-200">مكتبات محفوظة على الجهاز</summary>
+                    <div class="mt-1.5 flex flex-wrap gap-1.5">${archives.map((a,i) => `<button type="button" class="${btn}" data-previous-library="${i}">${esc(a.name)}${a.code === 'local' ? '' : ' · ' + esc(a.code.slice(-2))}</button>`).join('')}</div>
+                </details>` : ''}
                 <p id="personal-library-status" role="status" class="text-[11px] font-bold text-indigo-100 leading-relaxed"></p>
-                </div></details>`;
+                </section>`;
             setLibraryStatus(libraryStatus);
             if (link) {
-                const codeField = document.getElementById('personal-library-code-view');
-                if (codeField) codeField.value = link.code;
-                document.getElementById('personal-library-reveal').onclick = () => {libraryShowCode = !libraryShowCode; renderLibraryPanel();};
+                document.getElementById('personal-library-code-view').textContent = link.code;
                 document.getElementById('personal-library-sync').onclick = () => {setLibraryStatus('بنزامن دلوقتي…'); void syncPersonalLibrary();};
-                const copy = document.getElementById('personal-library-copy');
-                if (copy) copy.onclick = async () => {
-                    try { await navigator.clipboard.writeText(link.code); setLibraryStatus('الكود اتنسخ.'); }
-                    catch (err) { codeField.select(); setLibraryStatus('حددنا الكود. انسخه من القائمة.'); }
+                document.getElementById('personal-library-copy').onclick = async () => {
+                    const address = libraryAddress(link.code);
+                    try { await navigator.clipboard.writeText(address); setLibraryStatus('لينك المكتبة اتنسخ.'); }
+                    catch (err) {
+                        const input = document.getElementById('personal-library-address');
+                        if (input) { input.value = address; input.classList.remove('hidden'); input.focus(); input.select(); }
+                        setLibraryStatus('حددنا اللينك. انسخه من القائمة.');
+                    }
                 };
             } else {
                 document.getElementById('personal-library-create').onsubmit = e => {
-                    e.preventDefault(); void joinLibrary('new', document.getElementById('personal-library-name').value);
-                };
-                document.getElementById('personal-library-open').onsubmit = e => {
-                    e.preventDefault(); const mine = loadMyCards();
-                    void joinLibrary('existing', document.getElementById('personal-library-code').value, mine.questions.length + mine.challenges.length);
+                    e.preventDefault(); void joinLibrary('new', document.getElementById('personal-library-name')?.value);
                 };
             }
+            document.getElementById('personal-library-open').onsubmit = e => {
+                e.preventDefault(); void joinLibrary('existing', document.getElementById('personal-library-code').value);
+            };
+            panel.querySelectorAll('[data-previous-library]').forEach(button => {
+                button.onclick = () => {
+                    const code = archives[Number(button.dataset.previousLibrary)]?.code;
+                    if (code) void joinLibrary(code === 'local' ? 'local' : 'existing', code);
+                };
+            });
         }
+        window.addEventListener('hashchange', async () => {
+            const code = libraryCodeFromHash(location.hash);
+            if (code === null) return;
+            const screen = getActiveScreen();
+            try { history.replaceState({tahadiScreen:screen}, '', '#' + screen); } catch (err) { /* ignore */ }
+            if (await openLibraryFromLink(code) && getActiveScreen() === 'home') window.openMyCardsModal();
+        });
+
         window.addEventListener('online', () => { if (readLibraryLink()) void syncPersonalLibrary(); });
         document.addEventListener('visibilitychange', () => {
             if (document.visibilityState === 'visible' && readLibraryLink()) void syncPersonalLibrary();
@@ -4948,7 +5105,8 @@
                     keepOutgoingRoomCard(null);
                     if (gameState.roomCode === value.code && !adminClosed) {
                         showToast(value.request.action === 'delete' ? 'ماقدرناش نأكد حذف البطاقة. افتح بطاقاتي واتأكد.'
-                            : 'ماقدرناش نأكد حفظ البطاقة. افتح بطاقاتي واتأكد.', 'warning');
+                            : value.request.action === 'play' ? 'ماقدرناش نأكد طلب لعب البطاقة.' : 'ماقدرناش نأكد حفظ البطاقة. افتح بطاقاتي واتأكد.', 'warning');
+                        if (value.request.action === 'play') renderGameUI();
                     }
                 }, Math.max(0, value.request.deadline - serverRoomNow()) + 1500);
             }
@@ -4986,6 +5144,7 @@
         function cardResultText(status, action, target) {
             if (action === 'edit') return status === 'ok' ? 'التعديل اتحفظ.' : 'التعديل ماتحفظش. اتأكد إن البطاقة لسه موجودة وجرّب تاني.';
             if (action === 'delete') return status === 'ok' ? 'البطاقة اتمسحت ومش هتطلع تاني.' : 'البطاقة ماتمسحتش. افتح بطاقاتي وجرّب تاني.';
+            if (action === 'play') return status === 'ok' ? 'المنشئ استلم البطاقة.' : status === 'turn' ? 'الدور خلص أو البطاقة اتلعبت. اختار بطاقة متاحة في دورك.' : 'ماقدرناش نلعب البطاقة دي. جرّب تختار بطاقة تانية.';
             return submissionMessage(status, target);
         }
 
@@ -5028,7 +5187,12 @@
                 if (submission && (!(room.memberUids || []).includes(authorUid) || room.seatUids?.[item.authorId] !== authorUid
                     || !players.some(p => p.id === item.authorId))) status = 'error';
                 if (submission?.deadline && serverRoomNow() > submission.deadline) status = 'error';
-                if (submission && action !== 'add') {
+                if (submission && action === 'play') {
+                    item.targetId = '';
+                    const used = decodeUsedIds(room.used, room.usedCardIds);
+                    if (room.phase !== 'choice' || room.currentPlayerId !== item.authorId || session !== submission.session || used.includes(item.id)) status = 'turn';
+                    if (previousCard.exists() && (previousCard.data().authorId !== item.authorId || previousCard.data().targetId)) status = 'error';
+                } else if (submission && action !== 'add') {
                     const stored = previousCard.exists() ? cardFromDoc(previousCard.data()) : null;
                     if (!stored || stored.authorId !== item.authorId) status = 'error';
                     else if (action === 'edit') item = { ...stored, text:item.text, hint:item.hint, level:item.level, category:item.category };
@@ -5135,19 +5299,27 @@
             if (typeof request.id !== 'string' || !/^custom_[a-f0-9-]{36}$/.test(request.id)) return;
             const issued = safeNum(request.issued, 0, 4102444800000, 0);
             if (!issued || Number(gameState.cardMeta?.[uid]?.issued) >= issued) return;
-            const action = ['add','edit','delete'].includes(request.action) ? request.action : 'add';
+            const action = ['add','edit','delete','play'].includes(request.action) ? request.action : 'add';
             const deadline = safeNum(request.deadline, 0, 4102444800000, 0);
             if (action !== 'add' && (!deadline || deadline > serverRoomNow() + 30000)) return;
             const card = {
                 id: request.id, authorId: player.id, cardType: request.kind === 'c' ? 'challenge' : 'question',
-                text: safeStr(request.text, 180).trim(), hint: safeStr(request.hint, 90),
+                text: safeStr(request.text, action === 'play' ? 400 : 180).trim(), hint: safeStr(request.hint, action === 'play' ? 200 : 90),
                 level: Math.round(safeNum(request.level, 1, 3, 1)), category: roomCardCategory(cleanCardGroup(request.group)),
                 targetId: safeStr(request.targetId, 60), options: null, validationRule: {type:'words', minCount:3}
             };
             card.rejectedText = action !== 'delete' && (card.text.length < 4 || !!findBannedWord(card.text + ' ' + card.hint + ' ' + cleanCardGroup(request.group)));
             submissionsInFlight.add(uid);
+            const code = gameState.roomCode;
             publishRoomCard(card, uid, {issued, action, deadline, session: safeNum(request.session, 0, 4102444800000, 0)})
-                .catch(err => cloudWriteFailed(err)).finally(() => submissionsInFlight.delete(uid));
+                .then(async status => {
+                    if (status !== 'ok' || action !== 'play' || !personalCardCanPlay(code, player.id, card.id)) return;
+                    const accepted = findCustomCard(request.kind === 'c' ? 'c' : 'q', card.id);
+                    if (!accepted) return;
+                    drawCardForTurn(accepted.cardType, false, accepted);
+                    await persistState(true);
+                    renderGameUI();
+                }).catch(err => cloudWriteFailed(err)).finally(() => submissionsInFlight.delete(uid));
         }
 
         // ==========================================
@@ -7180,7 +7352,7 @@
                 const prevId = myDevicePlayerId;
                 const prevName = myDevicePlayerName;
                 const personal = loadMyCards();
-                const carry = cards => cards.filter(c => !c.targetId && !c.copyKey)
+                const carry = cards => uniqueCardRows(cards).filter(c => !c.targetId && !c.copyKey)
                     .map(c => ({ ...c, authorId: hostPlayerId }));
 
                 gameState = {
@@ -8130,10 +8302,11 @@
                 const myTurn = isMyTurn();
                 renderTurnGroupPicker();
                 const hasTeammates = gameState.players.length >= 2;
-                const busy = !!gameState.requestCard;
-                document.getElementById('btn-pick-question').disabled = !myTurn || busy;
-                document.getElementById('btn-pick-challenge').disabled = !myTurn || busy;
-                document.getElementById('btn-pick-team').disabled = !myTurn || busy || !hasTeammates;
+                const selected = renderPersonalTurnPicker();
+                const busy = !!gameState.requestCard || personalPlayPending();
+                document.getElementById('btn-pick-question').disabled = !myTurn || busy || (!!selected && selected.cardType !== 'question');
+                document.getElementById('btn-pick-challenge').disabled = !myTurn || busy || (!!selected && selected.cardType !== 'challenge');
+                document.getElementById('btn-pick-team').disabled = !myTurn || busy || !hasTeammates || !!selected;
 
                 // صاحب الدور يشوف الاختيارات، والباقي بيشوفوا جملة واحدة بس
                 document.getElementById('choice-buttons-container').classList.toggle('hidden', !myTurn);
@@ -8444,17 +8617,95 @@
             picker.replaceChildren(new Option('كل البطاقات', ''), ...groups.map(name => new Option(name, name)));
             picker.value = groups.includes(existing) ? existing : '';
             picker.parentElement.classList.toggle('hidden', !groups.length);
-            picker.disabled = !!gameState.requestCard;
+            picker.disabled = !!gameState.requestCard || personalPlayPending() || !!document.getElementById('turn-personal-card').value;
             if (!isHost() && turnGroupLoad !== key) {
                 turnGroupLoad = key;
                 void ensureRoomCardsLoaded(true).then(ok => { if (ok && gameState.roomCode === code) renderTurnGroupPicker(); });
             }
         }
 
+        let personalChoiceContext = '';
+        let hostPersonalBusy = false;
+        function personalPlayPending() {
+            return hostPersonalBusy || (outgoingRoomCard?.code === gameState.roomCode && outgoingRoomCard?.request?.action === 'play');
+        }
+        function personalCardsForTurn() {
+            const saved = loadMyCards();
+            const used = new Set(gameState.usedCardIds || []);
+            return uniqueCardRows([...saved.questions, ...saved.challenges]).filter(c =>
+                c.id.startsWith('custom_') && /^custom_[a-f0-9-]{36}$/.test(c.id) && !used.has(c.id) && !c.targetId);
+        }
+        function renderPersonalTurnPicker() {
+            const picker = document.getElementById('turn-personal-card');
+            if (gameState.mode !== 'online' || !gameState.roomCode || gameState.phase !== 'choice' || !isMyTurn()) {
+                picker.parentElement.classList.add('hidden'); return null;
+            }
+            const cards = personalCardsForTurn();
+            const context = [gameState.roomCode, gameState.currentPlayerId, gameState.choiceDeadline].join(':');
+            const previous = personalChoiceContext === context ? picker.value : '';
+            personalChoiceContext = context;
+            picker.replaceChildren(new Option('اختيار عادي', ''), ...cards.map(card => new Option(
+                `${card.cardType === 'challenge' ? 'تحدي' : 'سؤال'}: ${card.text.replace(/\s+/g, ' ').slice(0, 76)}${card.text.length > 76 ? '…' : ''}${cardGroup(card) ? ' • ' + cardGroup(card) : ''}`,
+                card.id)));
+            const selected = cards.find(c => c.id === previous) || null;
+            picker.value = selected?.id || '';
+            picker.disabled = personalPlayPending() || !!gameState.requestCard;
+            picker.parentElement.classList.toggle('hidden', !cards.length);
+            document.getElementById('turn-personal-card-note').textContent = selected
+                ? `هتظهر بطاقتك للغرفة لما تضغط «${selected.cardType === 'challenge' ? 'تحديات' : 'أسئلة'}».` : '';
+            document.getElementById('turn-card-group').disabled = !!selected || picker.disabled;
+            return selected;
+        }
+        window.choosePersonalTurnOption = () => {
+            if (document.getElementById('turn-personal-card').value) document.getElementById('turn-card-group').value = '';
+            renderGameUI();
+        };
+        function personalCardCanPlay(code, playerId, cardId) {
+            return gameState.roomCode === code && isHost() && !adminClosed && gameState.phase === 'choice' &&
+                gameState.currentPlayerId === playerId && !(gameState.usedCardIds || []).includes(cardId);
+        }
+        async function playOwnSavedCard(card) {
+            if (personalPlayPending() || !gameState.roomCode || !isMyTurn() || gameState.phase !== 'choice') return;
+            const code = gameState.roomCode;
+            const author = myDevicePlayerId;
+            const uid = myUid();
+            if (!uid || !db || !isFirebaseReady) { showToast(cardResultText('error','play'), 'warning'); return; }
+            const item = {...card, authorId: author, targetId: ''};
+            if (!bannedWordGuard([item.text, item.hint, cardGroup(item)].filter(Boolean).join(' '))) return;
+            if (!isHost()) {
+                const request = queueGuestCard(code, item, 'play');
+                renderGameUI();
+                await request;
+                renderGameUI();
+                return;
+            }
+            hostPersonalBusy = true;
+            renderGameUI();
+            try {
+                const status = await publishRoomCard(item, uid, {action:'play', issued:Math.max(roomNow(), (Number(gameState.cardMeta?.[uid]?.issued) || 0) + 1),
+                    deadline:serverRoomNow() + 12000, session:gameState.aimedSession});
+                if (status === 'ok' && personalCardCanPlay(code, author, item.id)) {
+                    drawCardForTurn(item.cardType, false, item);
+                    await persistState(true);
+                } else showToast(cardResultText(status === 'ok' ? 'turn' : status,'play'), 'warning');
+            } catch (err) {
+                showToast(cardResultText('error','play'), 'warning');
+            } finally {hostPersonalBusy = false; renderGameUI();}
+        }
+
         window.pickCardType = guard('pickCardType', async (type) => {
             if (!isMyTurn()) { noteOutOfTurn(); return; }
-            if (gameState.phase !== 'choice' || gameState.requestCard) return;
+            if (gameState.phase !== 'choice' || gameState.requestCard || personalPlayPending()) return;
             playPopSound();
+            if (gameState.mode === 'online') {
+                const personalId = document.getElementById('turn-personal-card').value;
+                if (personalId) {
+                    const personal = personalCardsForTurn().find(c => c.id === personalId);
+                    if (!personal) {showToast('البطاقة مبقتش متاحة للدور ده. اختار بطاقة تانية.', 'warning'); return;}
+                    if (personal.cardType === type) await playOwnSavedCard(personal);
+                    return;
+                }
+            }
             const group = gameState.mode === 'online' ? cleanCardGroup(document.getElementById('turn-card-group').value) : '';
             if (isHost()) {
                 drawCardForTurn(type, false, null, group);
@@ -9770,7 +10021,7 @@
             const mine = loadMyCards();
             const cards = kind === 'c' ? mine.challenges : mine.questions;
             const copyKey = copyKeyFor(card);
-            if (cards.some(c => c.copyKey === copyKey || c.id === id)) {
+            if (cards.some(c => c.copyKey === copyKey || c.id === id || cardContentKey(c) === cardContentKey(card))) {
                 showToast('البطاقة دي محفوظة عندك بالفعل.', 'info'); return;
             }
             if (deletedCardIds().has(copyKey) || deletedCardIds().has(id)) {
@@ -9800,7 +10051,9 @@
             const card = editingCard ? pool.find(c => c.id === editingCard.id) : null;
             if (editingCard && !mayChangeCard(card)) { editingCard = null; return; }
             const personal = loadMyCards();
-            const groups = groupNames([...personal.questions, ...personal.challenges]);
+            const ownRoomGroups = gameState.mode === 'online' ? [...(gameState.customQuestions || []), ...(gameState.customChallenges || [])]
+                .filter(c => c.authorId === myDevicePlayerId) : [];
+            const groups = groupNames([...personal.questions, ...personal.challenges, ...ownRoomGroups, ...(card ? [card] : [])]);
             const isGuest = gameState.mode === 'online' && !isHost();
             const title = card ? 'تعديل البطاقة' : 'إضافة سؤال أو تحدي';
             const online = gameState.mode === 'online' && !!gameState.roomCode;
@@ -9832,9 +10085,12 @@
                         <textarea id="custom-text" rows="2" maxlength="180" placeholder="اكتب التحدي أو السؤال هنا..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold"></textarea>
                     </div>
                     <div>
-                        <label for="custom-group" class="block text-xs font-bold text-slate-400 mb-1">المجموعة (اختياري)</label>
-                        <input id="custom-group" list="custom-group-options" type="text" maxlength="60" placeholder="اكتب اسم مجموعة جديدة أو اختار من مجموعاتك" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
-                        <datalist id="custom-group-options">${groupOptions(groups)}</datalist>
+                        <label for="${groups.length ? 'custom-group-pick' : 'custom-group'}" class="block text-xs font-bold text-slate-400 mb-1">المجموعة (اختياري)</label>
+                        ${groups.length ? `<select id="custom-group-pick" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
+                            <option value="">من غير مجموعة</option>${groups.map((name, n) => `<option value="${n}">${esc(name)}</option>`).join('')}
+                            <option value="new">+ مجموعة جديدة</option>
+                        </select>` : ''}
+                        <input id="custom-group" type="text" maxlength="60" aria-label="اسم المجموعة الجديدة" placeholder="اكتب اسم المجموعة الجديدة" class="${groups.length ? 'hidden mt-2' : ''} w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
                     </div>
                     <div id="custom-answer-wrap" class="hidden">
                         <label class="block text-xs font-bold text-slate-400 mb-1">الإجابة الصحيحة (اختياري، حتى ٦٠ حرف)</label>
@@ -9863,6 +10119,18 @@
                  <button onclick="saveCustomContent()" class="px-5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black">${footerBtn}</button>`
             );
 
+            const groupMenu = document.getElementById('custom-group-pick');
+            const groupInput = document.getElementById('custom-group');
+            if (groupMenu) {
+                const n = groups.indexOf(cardGroup(card));
+                groupMenu.value = n >= 0 ? String(n) : '';
+                groupMenu.addEventListener('change', () => {
+                    const creating = groupMenu.value === 'new';
+                    groupInput.value = creating || groupMenu.value === '' ? '' : groups[Number(groupMenu.value)] || '';
+                    groupInput.classList.toggle('hidden', !creating);
+                    if (creating) groupInput.focus();
+                });
+            }
             if (card) {
                 document.getElementById('custom-type').value = editingCard.kind === 'c' ? 'challenge' : 'question';
                 document.getElementById('custom-level').value = String(card.level || 1);
@@ -10010,7 +10278,10 @@
             const picker = document.getElementById('my-cards-group');
             if (!list || !picker) return;
             const online = gameState.mode === 'online' && !!gameState.roomCode;
-            const cards = [...(gameState.customChallenges || []), ...(gameState.customQuestions || [])].filter(maySeeRoomCard);
+            const mineOnDevice = online ? null : loadMyCards();
+            const cards = online
+                ? uniqueCardRows([...(gameState.customChallenges || []), ...(gameState.customQuestions || [])].filter(maySeeRoomCard), true)
+                : uniqueCardRows([...mineOnDevice.challenges, ...mineOnDevice.questions]);
             const groups = groupNames(cards);
             picker.replaceChildren(new Option('كل المجموعات', ''), ...groups.map(name => new Option(name, name)));
             picker.parentElement.classList.toggle('hidden', !groups.length);
@@ -10026,7 +10297,7 @@
                 const mine = !online || card.authorId === myDevicePlayerId;
                 const copyKey = online ? copyKeyFor(card) : '';
                 const keepDeleted = online && (deleted.has(card.id) || deleted.has(copyKey));
-                const alreadyKept = online && kept.some(c => c.id === card.id || c.copyKey === copyKey);
+                const alreadyKept = online && kept.some(c => c.id === card.id || c.copyKey === copyKey || cardContentKey(c) === cardContentKey(card));
                 const keepDisabled = keepDeleted || alreadyKept;
                 const data = `data-game-id="${esc(card.id)}" data-game-kind="${kind}"`;
                 return `<div class="space-y-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
@@ -10205,6 +10476,10 @@
                     updateHeaderBadges();
                     updateBankCounterUI();
                     if (gameState.mode === 'online' && gameState.roomCode) {
+                        if (seedRoomLibraryOnRestore) {
+                            seedRoomLibraryOnRestore = false;
+                            seedRoomLibraryCards();
+                        }
                         listenToOnlineRoom(gameState.roomCode);
                         setupOnlineLobbyUI(gameState.roomCode);
                         // البطاقات المحلية متسجلة في الحفظ، بس الغرفة هي المصدر الأحدث
@@ -10234,13 +10509,18 @@
         // ==========================================
         // 11. INITIALIZATION ON WINDOW LOAD
         // ==========================================
+        // اقرا الكود من الجزء اللي بعد # قبل ما شاشة البداية تغيّره. الجزء ده ما بيتبعتش مع طلب الصفحة.
+        const libraryAtStartup = libraryCodeFromHash(location.hash);
         window.__tahadiBooted = true;
         try { history.replaceState({ tahadiScreen: 'home' }, '', '#' + 'home'); } catch (e) { /* ignore */ }
         window.addEventListener('load', async () => {
             updateBankCounterUI();
             updateNavExit();
             await initFirebase();
-            if (readLibraryLink()) void syncPersonalLibrary();
+            // ربط المكتبة يخلص قبل ما نستعيد حالة لعب محفوظة. لو مفيش لينك، المسار العادي مش بيتأخر.
+            libraryBootstrapPending = false;
+            const openedLibrary = libraryAtStartup !== null ? await openLibraryFromLink(libraryAtStartup) : false;
+            if (!openedLibrary && readLibraryLink()) void syncPersonalLibrary();
 
             const params = new URLSearchParams(window.location.search);
             const roomParam = params.get('room');
@@ -10261,7 +10541,10 @@
                         }
                     } catch (e) { /* ignore */ }
                 }
-                if (!resumedOnline) checkSavedSession();
+                if (!resumedOnline) {
+                    checkSavedSession();
+                    if (openedLibrary && getActiveScreen() === 'home') window.openMyCardsModal();
+                }
             }
             if (!isFirebaseReady) {
                 if (firebaseError) {

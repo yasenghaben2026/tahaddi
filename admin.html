@@ -695,7 +695,6 @@
             if (!firestore || currentUid !== ADMIN_UID || playersLoading) return;
             const request = ++playersRequest;
             playersLoading = true; playersError = ''; revealedPlayerCodes.clear();
-            players = [];
             renderPlayers();
             try {
                 const {collection, getDocsFromServer} = window.__fb;
@@ -707,6 +706,7 @@
                 }).sort((a,b) => (b.lastAt?.toMillis?.() || Number(b.lastAt) || 0) - (a.lastAt?.toMillis?.() || Number(a.lastAt) || 0));
             } catch (err) {
                 if (request !== playersRequest) return;
+                players = [];
                 playersError = err?.code === 'permission-denied' ? 'قواعد Firestore لسه مش سامحة للوحة تقرا المكتبات.' : 'ماقدرناش نحمّل مكتبات اللاعبين. جرّب تحديث الصفحة.';
             } finally {
                 if (request === playersRequest) { playersLoading = false; renderPlayers(); }
@@ -723,7 +723,7 @@
                 const token = players.indexOf(player);
                 const reveal = revealedPlayerCodes.has(token);
                 return `<article class="card rounded-2xl p-3.5 space-y-2">
-                    <p class="text-sm font-black break-words" dir="auto">${esc(player.name || 'اسم مش متاح')}</p>
+                    <p class="text-sm font-black break-words" dir="auto">${esc(player.name || 'اسم مش متاح')} <bdi dir="ltr" class="inline-block mr-1 rounded-md px-1.5 py-0.5 bg-indigo-500/15 text-[10px] font-mono text-indigo-200" aria-label="آخر حرفين من كود المكتبة">· ${esc(player.code.slice(-2))}</bdi></p>
                     <p class="text-[11px] text-slate-400">${player.cards.length} بطاقة • آخر حفظ: ${esc(playerActivity(player.lastAt))}</p>
                     ${reveal ? `<input class="w-full text-center px-2 py-2 mono text-[12px] text-emerald-200 rounded-lg bg-[#0B0F19] border border-[#2A3550]" dir="ltr" readonly aria-label="كود المكتبة" value="${esc(player.code)}">` : ''}
                     <div class="flex flex-wrap gap-1.5">
