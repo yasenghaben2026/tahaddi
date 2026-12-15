@@ -130,7 +130,9 @@
 <body class="min-h-screen flex flex-col justify-between">
 
     <div id="boot-error" class="hidden fixed inset-x-0 top-0 z-[60] p-3 text-center text-xs font-bold text-rose-100 bg-rose-900/95 border-b border-rose-500/60">
-        تعذّر تشغيل اللعبة على هذا المتصفح. حدّث المتصفح أو افتح الصفحة في كروم أو سفاري حديث، ولو استمرت المشكلة أرسل لنا هذه الرسالة: <span id="boot-error-detail"></span>
+        <span id="boot-error-text">المتصفح ده مش قادر يشغّل اللعبة. جرّب كروم أو سفاري آخر إصدار.</span>
+        <button onclick="location.reload()" class="mt-2 px-4 py-2 rounded-xl bg-white/20 text-white text-xs font-black">جرّب تاني</button>
+        <span id="boot-error-detail" class="hidden"></span>
     </div>
 
     <!-- Toast Notification Container -->
@@ -144,6 +146,7 @@
     </button>
 
     <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-[60] flex flex-col gap-2 w-11/12 max-w-md pointer-events-none"></div>
+    <div id="net-banner" class="hidden fixed top-0 inset-x-0 z-[59] px-3 py-2 text-center text-xs font-bold text-amber-100 bg-amber-900/95 border-b border-amber-500/60"></div>
 
     <!-- Custom Modal Container -->
     <div id="custom-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/75 backdrop-blur-sm p-4">
@@ -365,6 +368,8 @@
                         <input id="join-room-code" type="text" maxlength="12" placeholder="اكتب الكود هنا" class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-white uppercase tracking-wider text-center focus:outline-none focus:border-pink-500 font-black text-base">
                     </div>
                 </div>
+                <div id="join-room-error" class="hidden p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/50 text-xs text-rose-100 font-bold leading-relaxed"></div>
+                <button id="join-retry-btn" onclick="joinFromModal()" class="hidden w-full py-3 rounded-2xl bg-slate-800 border border-slate-600 text-white text-xs font-extrabold btn-press">جرّب تاني</button>
                 <button onclick="joinFromModal()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold shadow-lg shadow-pink-600/30 btn-press">
                     دخول الغرفة الآن <i class="fas fa-bolt mr-1"></i>
                 </button>
@@ -863,6 +868,7 @@
                                 <i class="fas fa-keyboard ml-1"></i> اكتب إجابتك بدقة (سيتم تدقيق العدد والكلمات تلقائياً):
                             </label>
                             <textarea id="remote-answer-input" oninput="noteTyping()" onkeydown="noteTyping()" rows="2" placeholder="اكتب إجابتك هنا (افصل بين العناصر بمسافة أو فاصلة)..." class="w-full px-4 py-3 rounded-2xl bg-slate-900/95 border border-indigo-500/50 text-white text-sm font-bold focus:outline-none focus:border-indigo-400"></textarea>
+                            <p id="answer-check-line" class="hidden text-[11px] font-bold text-rose-300 leading-relaxed"></p>
                             <div class="flex flex-col sm:flex-row gap-2">
                                 <button onclick="submitRemoteResponse(true)" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm shadow-lg btn-press">
                                     <i class="fas fa-check-double ml-1"></i> إرسال وتدقيق الإجابة (+<span class="auto-win-pts">10</span>)
@@ -874,6 +880,14 @@
                         </div>
 
                         <!-- Verdict Panel: تصويت الفريق على الإجابة، والأغلبية بتحكم -->
+                        <div id="answer-missing-panel" class="hidden p-4 rounded-2xl bg-rose-500/10 border border-rose-500/40 space-y-2.5">
+                            <p class="text-xs font-bold text-rose-100 leading-relaxed">مش معايا إجابة البطاقة دي (القيادة اتنقلت). التحكيم الآلي مش هينفع، اختار إنت:</p>
+                            <div class="flex gap-2">
+                                <button onclick="hostSkipCardNoPenalty()" class="flex-1 py-2.5 rounded-xl bg-slate-800 border border-slate-600 text-white text-xs font-black btn-press">تخطي بلا خصم</button>
+                                <button onclick="hostJudgeWithoutAnswer(true)" class="flex-1 py-2.5 rounded-xl bg-emerald-600 text-white text-xs font-black btn-press">الإجابة صح</button>
+                                <button onclick="hostJudgeWithoutAnswer(false)" class="flex-1 py-2.5 rounded-xl bg-rose-600 text-white text-xs font-black btn-press">الإجابة غلط</button>
+                            </div>
+                        </div>
                         <div id="verdict-panel" class="hidden p-4 rounded-2xl bg-amber-500/10 border border-amber-500/40 space-y-2.5">
                             <p id="verdict-prompt" class="text-xs font-bold text-amber-200 text-center">هل إجابة اللاعب صح؟</p>
                             <p id="verdict-tally" class="text-[11px] text-slate-300 text-center"></p>
@@ -995,6 +1009,27 @@
     <!-- ========================================== -->
     <!-- MASSIVE +1050 CONTENT ENGINE & GAME LOGIC  -->
     <!-- ========================================== -->
+    <script>
+        // V1: المتصفح مانع تخزين بيانات الموقع؟ الصفحة كلها هتقع، فنقولها بكلام مفهوم بدل رسالة تقنية
+        (function () {
+            var blocked = false;
+            try {
+                localStorage.setItem('tahadi_probe', '1');
+                localStorage.removeItem('tahadi_probe');
+            } catch (e) { blocked = true; }
+            window.__storageBlocked = blocked;
+            if (!blocked) return;
+            var show = function () {
+                var box = document.getElementById('boot-error');
+                if (!box) return;
+                box.innerHTML = '<div style="font-size:13px;line-height:1.8">المتصفح ده مانع تخزين بيانات الموقع، واللعبة محتاجة تخزين عشان تشتغل. افتحها من كروم أو سفاري نفسه، مش من جوّه فيسبوك أو انستجرام.</div>'
+                    + '<button onclick="location.reload()" style="margin-top:8px;padding:8px 16px;border-radius:12px;border:0;background:#4f46e5;color:#fff;font-size:12px;font-weight:800">جرّب تاني</button>';
+                box.classList.remove('hidden');
+            };
+            if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', show);
+            else show();
+        })();
+    </script>
     <script type="module">
         // ==========================================
         // 0. إعداد الأونلاين (الغرف بين الأجهزة)
@@ -3232,7 +3267,7 @@
             } catch (e) { return []; }
         }
         function saveSeenCards(list) {
-            try { localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(-6000))); } catch (e) { /* ignore */ }
+            try { localStorage.setItem(SEEN_KEY, JSON.stringify(list.slice(-6000))); } catch (e) { if (isStorageFull(e)) storageFullNotice(); }
         }
         function markSeen(cardId) {
             if (!cardId) return;
@@ -3800,7 +3835,7 @@
             if (card.validationRule && typeof card.validationRule === 'object') entry.rule = card.validationRule;
             if (Object.keys(entry).length) {
                 answerBank[card.id] = entry;
-                try { localStorage.setItem('tahadi_answer_' + card.id, JSON.stringify(entry)); } catch (e) { /* ignore */ }
+                try { localStorage.setItem('tahadi_answer_' + card.id, JSON.stringify(entry)); } catch (e) { if (isStorageFull(e)) storageFullNotice(); }
             }
             currentAnswer = card && card.answer != null ? card.answer : null;
         }
@@ -3833,6 +3868,111 @@
         }
 
         let cloudWarned = false;
+        // N6: النت قطع ورجع — من غير ما حد يطلب تحديث الصفحة
+        let netBackTimer = null;
+        window.addEventListener('offline', () => {
+            showNetBanner('النت قطع. اللعبة واقفة لحد ما يرجع، وكل حاجة محفوظة على جهازك.', '', null);
+            netBannerState = 'offline';
+        });
+        window.addEventListener('online', () => {
+            showNetBanner('النت رجع، بحدّث الغرفة…', '', null);
+            netBannerState = 'online';
+            if (gameState.mode === 'online' && gameState.roomCode) {
+                try { persistState(true); } catch (e) { }
+                listenToOnlineRoom(gameState.roomCode);
+            }
+            if (netBackTimer) clearTimeout(netBackTimer);
+            netBackTimer = setTimeout(() => {
+                if (netBannerState === 'online') {
+                    showNetBanner('لسه مفيش اتصال. اعمل تحديث للصفحة.', 'تحديث', () => location.reload());
+                    netBannerState = 'online';
+                }
+            }, 10000);
+        });
+
+        // ===== شريط الحالة: رسالة ثابتة + زرار واحد، بدل توست بيطير =====
+        let netBannerState = '';
+        function showNetBanner(text, btnLabel, onClick) {
+            const bar = document.getElementById('net-banner');
+            if (!bar) return;
+            netBannerState = text;
+            bar.innerHTML = '<span>' + esc(text) + '</span>';
+            if (btnLabel) {
+                const b = document.createElement('button');
+                b.className = 'mr-2 px-3 py-1 rounded-lg bg-white/20 text-white text-[11px] font-black';
+                b.innerText = btnLabel;
+                b.onclick = onClick;
+                bar.appendChild(b);
+            }
+            bar.classList.remove('hidden');
+        }
+        function hideNetBanner(onlyIf) {
+            const bar = document.getElementById('net-banner');
+            if (!bar) return;
+            if (onlyIf && netBannerState !== onlyIf) return;
+            bar.classList.add('hidden');
+            bar.innerHTML = '';
+            netBannerState = '';
+        }
+
+        // A2: الجلسة انتهت والكتابة بتتخطى في سكوت
+        function sessionLostNotice() {
+            if (netBannerState === 'session') return;
+            showNetBanner('جلستك في الغرفة انتهت. اضغط «إعادة الاتصال» عشان ترجع مكانك.', 'إعادة الاتصال', () => reconnectSession());
+            netBannerState = 'session';
+        }
+        async function reconnectSession() {
+            try { await ensureFirebase(8000); } catch (e) { /* ignore */ }
+            if (isFirebaseReady && db && auth?.currentUser && gameState.roomCode) {
+                listenToOnlineRoom(gameState.roomCode);
+                hideNetBanner('session');
+                showToast('رجعت متصل بالغرفة تاني.', 'success');
+            } else {
+                showNetBanner('لسه مش قادر أوصل للغرفة. جرّب تحديث الصفحة.', 'تحديث', () => location.reload());
+                netBannerState = 'session';
+            }
+        }
+
+        // N2: مستمع الغرفة وقع — الجهاز كان بيفضل أعمى للأبد في سكوت
+        let roomRetryTimer = null;
+        function roomListenerFailed() {
+            showNetBanner('الاتصال بالغرفة اتقطع. بنحاول نرجع…', 'إعادة المحاولة', () => {
+                if (gameState.roomCode) listenToOnlineRoom(gameState.roomCode);
+            });
+            netBannerState = 'room';
+            if (roomRetryTimer) clearTimeout(roomRetryTimer);
+            roomRetryTimer = setTimeout(() => {
+                showNetBanner('مش راجع. اعمل تحديث للصفحة وادخل بنفس الاسم، مكانك محفوظ.', 'تحديث', () => location.reload());
+                netBannerState = 'room';
+            }, 10000);
+        }
+
+        // R7: الغرفة اتقفلت أو اتمسحت
+        function roomGoneNotice() {
+            if (netBannerState === 'gone') return;
+            showNetBanner('الغرفة دي مابقتش موجودة (اتقفلت أو اتمسحت). اعمل غرفة جديدة وابعت الكود.', 'رجوع للرئيسية', () => {
+                try { closeModal(); } catch (e) { }
+                try { if (typeof goToHub === 'function') { goToHub(); return; } } catch (e) { }
+                location.reload();
+            });
+            netBannerState = 'gone';
+        }
+
+        // N4: سبب فشل الكتابة بيتقال للاعب بلغته، مرة واحدة، وبشريط ثابت بدل توست بيطير
+        function writeFailureText(err) {
+            const code = String((err && (err.code || err.name)) || '').toLowerCase();
+            const msg = String((err && err.message) || '').toLowerCase();
+            if (code.indexOf('permission-denied') >= 0 || msg.indexOf('permission') >= 0) {
+                return 'مش قادر أحفظ تحديث الغرفة (صلاحية). حدّث الصفحة وجرّب تاني، ولو استمر قول للمنشئ يبدأ جلسة جديدة.';
+            }
+            if (code.indexOf('resource-exhausted') >= 0 || code.indexOf('quota') >= 0 || msg.indexOf('quota') >= 0) {
+                return 'خدمة الغرف رفضت التحديث (حد الاستخدام). جرّب بعد شوية، أو ابدأ جلسة جديدة.';
+            }
+            if (code.indexOf('invalid-argument') >= 0 || msg.indexOf('too large') >= 0 || msg.indexOf('maximum') >= 0) {
+                return 'الغرفة كبرت أوي ومابقاش ينفع نحفظها. المنشئ يبدأ جلسة جديدة عشان نفضّي السجل، والنقاط تتحفظ.';
+            }
+            return 'النت ضعيف والتحديث مش واصل. بنحاول تاني، ولو فضل واقف اعمل تحديث للصفحة.';
+        }
         function cloudWriteFailed(err) {
             console.error('room write failed', err);
             if (cloudWarned) return;
@@ -3841,6 +3981,24 @@
         }
 
         let visibleErrors = 0;
+        let corruptShown = false;
+        function corruptRoomNotice() {
+            if (corruptShown) return;
+            corruptShown = true;
+            showToast('بيانات الغرفة وصلت مش مظبوطة، بنصلّحها. لو استمر، ابدأ جلسة جديدة.', 'warning');
+        }
+        let storageFullShown = false;
+        function storageFullNotice() {
+            if (storageFullShown) return;
+            storageFullShown = true;
+            showToast('مساحة التخزين على المتصفح اتملّت. امسح بيانات الموقع من إعدادات المتصفح وجرّب تاني.', 'warning');
+        }
+        function isStorageFull(err) {
+            const name = String((err && err.name) || '');
+            const code = String((err && err.code) || '');
+            return name === 'QuotaExceededError' || name === 'NS_ERROR_DOM_QUOTA_REACHED' || code === '22' || code === '1014';
+        }
+
         function reportError(where, err) {
             console.error(where, err);
             if (visibleErrors >= 3) return;
@@ -4586,6 +4744,10 @@
 
                 if (gameState.mode === 'online' && gameState.roomCode) {
                     localStorage.setItem(`tahadi_room_${gameState.roomCode}`, JSON.stringify(saveObj));
+                    if (pushToCloud && isFirebaseReady && db && !auth?.currentUser) {
+                        // A2: التوكن انتهى، والكتابة كانت بتتخطى في سكوت
+                        sessionLostNotice();
+                    }
                     if (pushToCloud && isFirebaseReady && db && auth?.currentUser) {
                         // غير المنشئ ما بيكتبش مستند الغرفة خالص: بيكتب إشارته هو بس
                         if (isHost()) {
@@ -4614,8 +4776,14 @@
 
             if (isFirebaseReady && db) {
                 roomUnsubscribe = onSnapshot(roomDocRef(code), (snap) => {
-                    if (snap.exists()) applyRemoteState(snap.data());
-                }, () => {});
+                    if (snap.exists()) {
+                        if (netBannerState === 'room' || netBannerState === 'gone') hideNetBanner();
+                        if (roomRetryTimer) { clearTimeout(roomRetryTimer); roomRetryTimer = null; }
+                        try { applyRemoteState(snap.data()); } catch (e) { corruptRoomNotice(); }
+                    } else {
+                        roomGoneNotice();
+                    }
+                }, () => { roomListenerFailed(); });
             }
             // إشارات اللاعبين بتتقرا على جهاز المنشئ بس
             if (isHost()) listenToSignals(code);
@@ -4626,6 +4794,10 @@
         let lastDeckNotice = 0;
         let lastRemoteAt = Date.now();
         let signalStuckShown = false;
+        let hostQuietShown = false;
+        let lastSuggestionNoticeAt = 0;
+        let unknownPhaseTicks = 0;
+        let unknownPhaseShown = false;
 
         // ==========================================
         // استقبال حالة الغرفة: قائمة بيضاء بأنواع وحدود. لا نثق بأي حقل قادم
@@ -5025,6 +5197,18 @@
             if (gameState.sessionResetAt && gameState.sessionResetAt !== prevResetAt) {
                 showJoinRestartNotice(gameState.sessionResetBy || 'لاعب');
             }
+            // G7: صاحب الاقتراح كان مايعرفش إذا اتقبل ولا اترفض
+            (function () {
+                const sn = remote.suggestionNotice;
+                if (!sn || !sn.to || sn.to !== myDevicePlayerId) return;
+                const at = safeNum(sn.at, 0, 4102444800000, 0);
+                if (at <= lastSuggestionNoticeAt) return;
+                lastSuggestionNoticeAt = at;
+                const t = safeStr(sn.text, 60);
+                showToast(sn.ok
+                    ? `اقتراحك «${t}» اتقبل واتضاف للمخزون 🎉`
+                    : `اقتراحك «${t}» مااتقبلش. جرّب صياغة تانية.`, sn.ok ? 'success' : 'info');
+            })();
 
             // استلام القيادة بيتأكد من حالة الغرفة نفسها: لو الغرفة بقت عليّا يبقى خدت القيادة،
             // ولو حد تاني كسب يبقى محاولتي بتتشال من غير أي رسالة (عشان ما يطلعش رسالتين متضادتين)
@@ -5105,6 +5289,24 @@
                 persistState(true); renderGameUI();
                 return;
             }
+            // G5: نيّة وصلت بعد ما الدور اتنقل — ما تتحسبش على اللاعب الجديد
+            const cardReadyForAnswer = gameState.phase === 'card' && !!gameState.currentCard
+                && gameState.currentPlayerId === (remote.pendingChoice || remote.pendingAnswer || remote.pendingSkip || {}).byId;
+            if (remote.pendingChoice && !gameState.answerRevealed && !cardReadyForAnswer) {
+                gameState.pendingChoice = null;
+                persistState(true);
+                return;
+            }
+            if (remote.pendingAnswer && !gameState.answerRevealed && !cardReadyForAnswer) {
+                gameState.pendingAnswer = null;
+                persistState(true);
+                return;
+            }
+            if (remote.pendingSkip && !gameState.answerRevealed && !cardReadyForAnswer) {
+                gameState.pendingSkip = null;
+                persistState(true);
+                return;
+            }
             if (remote.pendingChoice && !gameState.answerRevealed) {
                 applyChoiceResult(remote.pendingChoice.opt);
                 persistState(true); renderActiveCard();
@@ -5145,6 +5347,8 @@
                 if (!document.hidden && isHost() && gameState.mode === 'online' && gameState.roomCode) {
                     gameState.hostBeatAt = Date.now();
                     persistState(true);
+                    // N5: التاب في الخلفية بيجمّد القرارات — نقول للاعب إننا رجعنا وبنحدّث
+                    showToast('رجعت للصفحة، بحدّث الغرفة…', 'info');
                 }
             } catch (e) { /* ignore */ }
         });
@@ -5152,6 +5356,21 @@
         // نبضة كل ثانية على جهاز المنشئ: تنقذ الجولة من الغياب وتعتمد الإجابة تلقائياً
         setInterval(async () => {
             const now = Date.now();
+            // G8: نسخة قديمة على الجهاز = شاشة لعبة من غير أي قسم ظاهر
+            try {
+                const gs = document.getElementById('screen-game');
+                if (gs && !gs.classList.contains('hidden')) {
+                    const known = ['phase-wheel', 'phase-choice', 'phase-card', 'phase-team-author', 'phase-handoff', 'phase-exhausted'];
+                    const anyShown = known.some(id => { const el = document.getElementById(id); return el && !el.classList.contains('hidden'); });
+                    if (!anyShown) {
+                        unknownPhaseTicks++;
+                        if (unknownPhaseTicks >= 3 && !unknownPhaseShown) {
+                            unknownPhaseShown = true;
+                            showToast('نسخة اللعبة على الجهاز ده قديمة. اعمل تحديث للصفحة عشان تشوف نفس اللي بيشوفوه.', 'warning');
+                        }
+                    } else { unknownPhaseTicks = 0; unknownPhaseShown = false; }
+                }
+            } catch (e) { /* ignore */ }
             const activePhases = ['wheel', 'choice', 'team_author', 'card', 'handoff'];
 
             // رسالة تسليم القيادة: مرة واحدة، والجهاز ما ياخدش القيادة في نفس اللحظة
@@ -5189,6 +5408,14 @@
                         showToast('منشئ الغرفة مش مستجيب. طلبك محفوظ وهيتنفذ أول ما يرجع، أو لما حد تاني ياخد القيادة.', 'warning');
                     }
                     if (!waiting || !quiet) signalStuckShown = false;
+                    // G2: الغرفة ساكتة والمنشئ مش بيبعت نبض — نقولها قبل ما الزرار يظهر
+                    const beatNow = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
+                    const quietHost = beatNow > 0 && (Date.now() - beatNow) > 15000;
+                    if (quietHost && !hostQuietShown) {
+                        hostQuietShown = true;
+                        showToast('المنشئ مش متصل من ١٥ ثانية. بنستنى شوية، وبعدها زرار «خد القيادة» هيظهر عشان تكمّل بنفسك.', 'warning');
+                    }
+                    if (!quietHost) hostQuietShown = false;
                 }
                 // غياب منشئ الغرفة: الأول بنعرض «خد القيادة» لكل الأجهزة، وبعد ٦٠ ثانية بنحوّل لوحدنا
                 if (gameState.mode !== 'online' || !gameState.roomCode) { staleStreak = 0; hostGoneSince = 0; hideTakeoverBanner(); return; }
@@ -5542,7 +5769,9 @@
             if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; }
             if (storageHandler) { window.removeEventListener('storage', storageHandler); storageHandler = null; }
             localStorage.removeItem('tahadi_alshilla_save');
-            goToHub();
+            // G9: اللاعب مش عارف إذا مكانه محفوظ ولا لأ
+            showToast('مكانك محفوظ، ارجع بنفس الجهاز والاسم.', 'success');
+            setTimeout(() => goToHub(), 1200);
         };
 
         // ===== جلسة جديدة بنفس الكود ونفس اللاعبين =====
@@ -5680,6 +5909,7 @@
             showToast('بدأت جلسة جديدة في نفس الغرفة', 'success');
         });
 
+        let seatReleaseFailed = false;
         async function releaseMySeat() {
             try {
                 const myId = myDevicePlayerId;
@@ -5706,7 +5936,8 @@
                     gameState.answerRevealed = false;
                 }
                 await persistState(true);
-            } catch (e) { /* ignore */ }
+                seatReleaseFailed = !!(isFirebaseReady && db && !auth?.currentUser);
+            } catch (e) { seatReleaseFailed = true; }
         }
 
         window.leaveRoomNow = async () => {
@@ -5728,6 +5959,12 @@
             gameState.answerRevealed = false;
             updateBankCounterUI();
             updateHeaderBadges();
+            if (seatReleaseFailed) {
+                // R8: خرج من عندك بس الغرفة مااتحدثتش — الباقي لسه شايفه
+                showToast('خرجت من عندك، بس الغرفة مااتحدثتش. لو لسه ظاهر عند أصحابك، قولهم يحدّثوا الصفحة.', 'warning');
+                setTimeout(() => { seatReleaseFailed = false; goToHub(); }, 2500);
+                return;
+            }
             goToHub();
         };
 
@@ -5742,6 +5979,20 @@
                 return;
             }
             showScreen(target, false);
+        });
+
+        // V3: رجوع الصفحة من الكاش (bfcache) — المؤقتات بترجع والبطاقة بقت منتهية
+        window.addEventListener('pageshow', (event) => {
+            if (!event.persisted) return;
+            if (gameState.mode === 'online' && gameState.roomCode) {
+                try { persistState(true); } catch (e) { }
+                listenToOnlineRoom(gameState.roomCode);
+            }
+            if (gameState.phase === 'card' && gameState.cardDeadline && Date.now() > gameState.cardDeadline) {
+                showToast('رجعت بعد غياب، والجولة دي اتقفلت. بنكمّل من اللي بعدها.', 'info');
+            } else {
+                showToast('رجعت للصفحة، بحدّث الغرفة…', 'info');
+            }
         });
 
         window.addEventListener('beforeunload', (event) => {
@@ -5769,12 +6020,12 @@
             const container = document.getElementById('toast-container');
             if (!container) return;
             const nowTs = Date.now();
-            // نفس الرسالة ورا بعضها في ثواني = رسالة واحدة
-            if (message === lastToastMsg && nowTs - lastToastAt < 4000) return;
+            // V5: رسالة الخطأ المهمة ما تتبلعش لو اتكررت بسرعة
+            if (type !== 'error' && message === lastToastMsg && nowTs - lastToastAt < 4000) return;
             lastToastMsg = message;
             lastToastAt = nowTs;
             // ما نكدّسش أكتر من ٣ رسايل على الشاشة
-            while (container.children.length >= 3) container.removeChild(container.firstElementChild);
+            while (container.children.length >= 4) container.removeChild(container.firstElementChild);
             const toast = document.createElement('div');
             const colors = {
                 info: 'bg-slate-800/95 border-indigo-500/50 text-white',
@@ -6042,7 +6293,24 @@
         };
 
         // رسالة خطأ جوه نافذة إنشاء الغرفة نفسها، عشان تفضل قدام المستخدم ويعيد المحاولة
+        function showJoinRoomError(message, withRetry) {
+            const box = document.getElementById('join-room-error');
+            const retry = document.getElementById('join-retry-btn');
+            if (box) { box.innerText = message; box.classList.remove('hidden'); }
+            else showToast(message, 'error');
+            if (retry) retry.classList.toggle('hidden', !withRetry);
+        }
+        function clearJoinRoomError() {
+            const box = document.getElementById('join-room-error');
+            const retry = document.getElementById('join-retry-btn');
+            if (box) { box.classList.add('hidden'); box.innerText = ''; }
+            if (retry) retry.classList.add('hidden');
+        }
+
         function showCreateRoomError(message) {
+            if (firebaseError && /غرف|Firebase|اتصال/.test(String(firebaseError))) {
+                message = 'تعذّر تجهيز الغرف على الجهاز ده. جرّب تقفل الصفحة وتفتحها. لو بتتكرر، اتأكد إن الشبكة مش بتحجب الاتصال.';
+            }
             const box = document.getElementById('create-room-error');
             if (!box) { showToast(message, 'error'); return; }
             box.innerText = message;
@@ -6168,7 +6436,14 @@
                     syncMyCardsToRoom().then(() => persistState(true)).catch(() => {});
                 }
                 if (!firebaseConfigured()) {
-                    showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فالغرفة تعمل على هذا الجهاز فقط.', 'warning');
+                    // N7/A1: الرسالة القديمة كانت بتقول إن الميزة مش موجودة، والسبب الحقيقي النت
+                    if (firebaseError) {
+                        showToast('مش قادر أوصل لخدمة الغرف (النت). اللعب على جهاز واحد شغال عادي.', 'warning');
+                        showNetBanner('مش قادر أوصل لخدمة الغرف (النت). اللعب على جهاز واحد شغال عادي.', 'جرّب الاتصال تاني', () => reconnectSession());
+                        netBannerState = 'init';
+                    } else {
+                        showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فالغرفة تعمل على هذا الجهاز فقط.', 'warning');
+                    }
                 }
                 return true;
             } finally {
@@ -6293,11 +6568,18 @@
             }
 
             playPopSound();
+            clearJoinRoomError();
             let existingRoom = null;
 
             if (firebaseConfigured() && !isFirebaseReady) {
                 showToast('جاري الاتصال بخدمة الغرف...', 'info');
                 await ensureFirebase(8000);
+            }
+
+            // N1: الاتصال بالخدمة فشل — الكود غالباً سليم، فما نقولش للاعب «مفيش غرفة»
+            if (firebaseConfigured() && (!isFirebaseReady || !db)) {
+                showJoinRoomError('مش قادر أوصل لخدمة الغرف دلوقتي. الكود غالباً سليم، بس النت عندك ضعيف. جرّب تاني.', true);
+                return;
             }
 
             if (isFirebaseReady && db) {
@@ -6308,20 +6590,39 @@
                         const snap = await getDoc(roomDocRef(code));
                         if (snap.exists()) existingRoom = snap.data();
                     } catch (e) { /* Ignore */ }
+                } else if (joined.reason === 'unavailable' || joined.reason === 'network' || joined.reason === 'timeout') {
+                    showJoinRoomError('مش قادر أوصل لخدمة الغرف دلوقتي. الكود غالباً سليم، بس النت عندك ضعيف. جرّب تاني.', true);
+                    return;
                 } else if (joined.reason === 'not-found' || joined.reason === 'permission-denied') {
-                    showToast(`لم يتم العثور على غرفة بالكود "${code}". تأكد من الكود أو أنشئ غرفة جديدة.`, 'error');
+                    showJoinRoomError('مفيش غرفة بالكود ده. اتأكد من الكود، أو خلّي صاحبها يبعته تاني.', false);
                     return;
                 }
             }
 
+            let joinedFromLocalCopy = false;
             if (!existingRoom) {
                 const localRaw = localStorage.getItem(`tahadi_room_${code}`);
-                if (localRaw) existingRoom = JSON.parse(localRaw);
+                if (localRaw) { existingRoom = JSON.parse(localRaw); joinedFromLocalCopy = true; }
             }
 
             if (!existingRoom) {
-                showToast(`لم يتم العثور على غرفة بالكود "${code}". تأكد من الكود أو أنشئ غرفة جديدة.`, 'error');
+                showJoinRoomError('مفيش غرفة بالكود ده. اتأكد من الكود، أو خلّي صاحبها يبعته تاني.', false);
                 return;
+            }
+            // R4: الغرفة خلصت — الداخل كان بيقع على شاشة فاضية
+            if (existingRoom.phase === 'finished') {
+                showJoinRoomError('الغرفة دي خلصت. اسأل المنشئ يبدأ جلسة جديدة، أو اعمل غرفة بنفسك.', false);
+                return;
+            }
+            // R6: دخلنا نسخة محفوظة على الجهاز من غير اتصال
+            if (joinedFromLocalCopy && firebaseConfigured()) {
+                showNetBanner('داخل نسخة محفوظة على جهازك من غير اتصال. اللاعبين التانيين مش هيظهروا غير لما النت يرجع.', '', null);
+                netBannerState = 'local';
+            }
+            // R5: غرفة قديمة واقفة
+            if (existingRoom.savedAt && (Date.now() - existingRoom.savedAt) > 3 * 60 * 60 * 1000) {
+                showNetBanner('الغرفة دي آخر جلسة فيها كانت قبل ' + humanizeAgo(existingRoom.savedAt).replace('قبل ', '') + '. لو اللعبة واقفة، المنشئ يبدأ جلسة جديدة.', '', null);
+                netBannerState = 'old';
             }
 
             // لا نثق بالحالة القادمة من المستند: نبني منها حقولاً معروفة فقط
@@ -6407,11 +6708,14 @@
             } else {
                 const nameTaken = gameState.players.some(p => normalizeArabic(p.name) === normalizeArabic(name));
                 if (nameTaken) {
-                    showToast('هذا الاسم مستخدم في الغرفة. اختر اسماً آخر، فالأسماء هي ما تميّز اللاعبين.', 'error');
+                    // R3: الرسالة في مكانها + الخانة نفسها بتتلوّن
+                    showJoinRoomError('الاسم ده موجود في الغرفة. اكتب اسم تاني (مثلاً «أحمد ٢») واضغط دخول.', false);
+                    const nameField = document.getElementById('join-player-name');
+                    if (nameField) { nameField.style.borderColor = '#f43f5e'; nameField.focus(); }
                     return;
                 }
                 if (gameState.players.length >= 12) {
-                    showToast('عذراً، الغرفة ممتلئة (الحد الأقصى 12 لاعباً).', 'error');
+                    showJoinRoomError('الغرفة كاملة (١٢ لاعب). قول للمنشئ يشيل حد، أو اعمل غرفة بنفسك.', false);
                     return;
                 }
                 const newId = 'p_' + Date.now() + '_' + Math.random().toString(36).substr(2, 5);
@@ -7088,7 +7392,10 @@
         function forceCardForAbsentPlayer() {
             const types = ['question', 'challenge'];
             const type = types[Math.floor(Math.random() * types.length)];
-            showToast('لم يختر صاحب الدور بطاقة، فاختارت اللعبة بدلاً منه.', 'warning');
+            const absent = (gameState.players || []).find(p => p.id === gameState.currentPlayerId);
+            showToast(absent
+                ? `${absent.name} مش متصل من ٣٠ ثانية. بنعدّيه ونكمّل.`
+                : 'لم يختر صاحب الدور بطاقة، فاختارت اللعبة بدلاً منه.', 'warning');
             drawCardForTurn(type, false);
         }
 
@@ -7213,8 +7520,18 @@
             gameState.resultAt = null;
         }
 
+        let outOfTurnShownAt = 0;
+        function noteOutOfTurn() {
+            const nowTs = Date.now();
+            if (nowTs - outOfTurnShownAt < 5000) return;
+            outOfTurnShownAt = nowTs;
+            const who = (gameState.players || []).find(p => p.id === gameState.currentPlayerId);
+            showToast(who ? `الدور على ${who.name} دلوقتي. استنى دورك.` : 'استنى دورك، الدور مش عليك دلوقتي.', 'info');
+        }
+
         window.pickCardType = guard('pickCardType', async (type) => {
-            if (!isMyTurn() || gameState.phase !== 'choice' || gameState.requestCard) return;
+            if (!isMyTurn()) { noteOutOfTurn(); return; }
+            if (gameState.phase !== 'choice' || gameState.requestCard) return;
             playPopSound();
             if (isHost()) {
                 drawCardForTurn(type, false);
@@ -7852,6 +8169,7 @@
                     extraNote.classList.add('hidden');
                 }
             }
+            renderAnswerMissingNotice();
             renderCardRatingBox();
             renderMiniScoreboard();
         }
@@ -7939,6 +8257,13 @@
                 } else if (breakNow) {
                     promptEl.innerText = outcome === 'tie' ? 'تعادل الأصوات، المنشئ بيحكم' : 'محدش صوّت، المنشئ بيحكم';
                     hideActions();
+                } else if (left <= 0 && !isHost()) {
+                    // G4: التصويت خلص ومحدش حكم — اللاعب مش قادر يعمل أي حاجة
+                    promptEl.innerText = 'التصويت خلص ومحدش حكم. بنستنى المنشئ ١٥ ثانية، أو خد القيادة وكمّل.';
+                    hideActions();
+                    if (votersBox) {
+                        votersBox.innerHTML = '<button onclick="claimHostNow()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black btn-press">خد القيادة وكمّل</button>';
+                    }
                 } else {
                     panel.classList.add('hidden');
                     return;
@@ -7982,8 +8307,17 @@
             }
         }
 
+        // G1: إجابة على الدقيقة الأخيرة — لو الوقت خلص، نقولها بدل ما تختفي في سكوت
+        function noteLateAnswer() {
+            if (!gameState.cardDeadline) return false;
+            if (Date.now() <= gameState.cardDeadline) return false;
+            showToast('الوقت خلص قبل ما توصل إجابتك. لو مش اتحسبت، دورك اللي جاي هتلحق فيه.', 'warning');
+            return true;
+        }
+
         window.selectMultipleChoiceAuto = guard('selectMultipleChoiceAuto', async (selectedOpt) => {
             if (!isMyTurn() || gameState.answerRevealed || gameState.pendingChoice) return;
+            noteLateAnswer();
             stopCardTimer();
             if (isHost()) {
                 applyChoiceResult(selectedOpt);
@@ -7996,6 +8330,60 @@
                 renderActiveCard();
             }
         });
+
+        // G3: القيادة اتنقلت ومكانش معانا إجابة البطاقة — ممنوع تحكيم آلي غلط
+        function hostSkipCardNoPenalty() {
+            const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
+            stopCardTimer();
+            gameState.answerRevealed = true;
+            gameState.resultAt = Date.now();
+            gameState.pendingSkip = null;
+            gameState.submittedResponse = '(اتخطت البطاقة بعد انتقال القيادة)';
+            if (player) player.missed = 0;
+            gameState.autoResultData = {
+                success: true,
+                title: '⏭️ اتخطت البطاقة من غير خصم',
+                sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة، فمافيش خصم. ينتقل الدور تلقائياً...'
+            };
+            persistState(true);
+            renderActiveCard();
+        }
+
+        function hostJudgeWithoutAnswer(accept) {
+            const cfg = getLevelPointsConfig(gameState.level);
+            const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
+            stopCardTimer();
+            gameState.answerRevealed = true;
+            gameState.resultAt = Date.now();
+            gameState.pendingSkip = null;
+            if (player) { player.missed = 0; player.score += accept ? cfg.win : -cfg.lose; }
+            if (accept) playWinSound(); else playLoseSound();
+            gameState.autoResultData = accept
+                ? { success: true, title: `✅ المنشئ حكم إن الإجابة صح (+${cfg.win} نقطة)`, sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة. ينتقل الدور تلقائياً...' }
+                : { success: false, title: `❌ المنشئ حكم إن الإجابة غلط (${losePenaltyText(cfg)})`, sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة. ينتقل الدور تلقائياً...' };
+            persistCardStateSafe();
+        }
+        function persistCardStateSafe() {
+            persistState(true);
+            renderActiveCard();
+        }
+
+        function showAnswerCheckLine(text) {
+            const line = document.getElementById('answer-check-line');
+            if (!line) { showToast(text, 'error'); return; }
+            line.innerText = text;
+            line.classList.remove('hidden');
+            setTimeout(() => { if (line.innerText === text) { line.classList.add('hidden'); line.innerText = ''; } }, 12000);
+        }
+
+        function renderAnswerMissingNotice() {
+            const panel = document.getElementById('answer-missing-panel');
+            if (!panel) return;
+            const missing = isHost() && gameState.mode === 'online' && gameState.phase === 'card'
+                && !gameState.answerRevealed && !!gameState.currentCard
+                && answerFor(gameState.currentCard) == null;
+            panel.classList.toggle('hidden', !missing);
+        }
 
         function applySkipResult() {
             const cfg = getLevelPointsConfig(gameState.level);
@@ -8088,7 +8476,9 @@
         }
 
         window.submitRemoteResponse = guard('submitRemoteResponse', async (completed) => {
-            if (!isMyTurn() || gameState.answerRevealed || gameState.pendingVerdict || gameState.pendingAnswer || gameState.pendingChoice) return;
+            if (!isMyTurn()) { noteOutOfTurn(); return; }
+            if (gameState.answerRevealed || gameState.pendingVerdict || gameState.pendingAnswer || gameState.pendingChoice) return;
+            if (completed) noteLateAnswer();
             const inputEl = document.getElementById('remote-answer-input');
             const text = (inputEl.value || '').trim();
 
@@ -8101,7 +8491,7 @@
                 const check = validateSmartChallengeResponse(text, rule, gameState.currentCard ? gameState.currentCard.text : '');
                 if (!check.valid && (!rule || rule.type !== 'exact')) {
                     playLoseSound();
-                    showToast(`⚠️ تدقيق الإجابة: ${check.reason}`, 'error');
+                    showAnswerCheckLine(`⚠️ تدقيق الإجابة: ${check.reason}`);
                     return;
                 }
                 if (rule && rule.type === 'exact') {
@@ -8182,7 +8572,8 @@
         });
 
         window.useLifeline = guard('useLifeline', async (type) => {
-            if (!isMyTurn() || gameState.answerRevealed || gameState.pendingVerdict || gameState.pendingChoice) return;
+            if (!isMyTurn()) { noteOutOfTurn(); return; }
+            if (gameState.answerRevealed || gameState.pendingVerdict || gameState.pendingChoice) return;
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             if (!player || player.lifelines[type] <= 0) return;
 
@@ -8668,6 +9059,7 @@
             refreshCardIndex();
             saveMyCards();
             updateMyCardsUI();
+            gameState.suggestionNotice = { to: sug.byId || '', ok: true, at: Date.now(), text: sug.text || '' };
             await persistState(true);
             showToast(`تمت إضافة بطاقة ${sug.byName} إلى المخزون`, 'success');
             openMyCardsModal();
@@ -8675,9 +9067,13 @@
 
         window.rejectSuggestion = guard('rejectSuggestion', async (id) => {
             if (gameState.mode === 'online' && !isHost()) return;
+            const rejected = (gameState.cardSuggestions || []).find(s => s.id === id);
             gameState.cardSuggestions = (gameState.cardSuggestions || []).filter(s => s.id !== id);
             resolvedSuggestions.add(id);
             updateMyCardsUI();
+            if (rejected && rejected.byId) {
+                gameState.suggestionNotice = { to: rejected.byId, ok: false, at: Date.now(), text: rejected.text || '' };
+            }
             await persistState(true);
             showToast('تم رفض الاقتراح', 'info');
             openMyCardsModal();
@@ -8777,6 +9173,12 @@
                     showScreen(gameState.phase === 'finished' ? 'leaderboard'
                         : gameState.phase === 'lobby' ? 'lobby' : 'game');
                     showToast('تم استرجاع جلستك المحفوظة بنجاح!', 'success');
+                    if (gameState.mode === 'online' && gameState.roomCode) {
+                        // V2: اللاعب مش عارف إذا كان معاه نفس الجولة ولا نسخة قديمة
+                        showNetBanner('رجعت للجولة اللي كنت فيها. لو حاسس إن حاجة واقفة، اضغط هنا للتحديث.', 'تحديث', () => location.reload());
+                        netBannerState = 'restored';
+                        setTimeout(() => hideNetBanner('restored'), 12000);
+                    }
                 }
             } catch (e) {
                 showToast('تعذر استرجاع الجلسة السابقة', 'error');
@@ -8815,7 +9217,12 @@
                 if (!resumedOnline) checkSavedSession();
             }
             if (!isFirebaseReady) {
-                showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فاللعب متاح على هذا الجهاز فقط.', 'warning');
+                if (firebaseError) {
+                    showNetBanner('مش قادر أوصل لخدمة الغرف (النت). اللعب على جهاز واحد شغال عادي.', 'جرّب الاتصال تاني', () => reconnectSession());
+                    netBannerState = 'init';
+                } else {
+                    showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فاللعب متاح على هذا الجهاز فقط.', 'warning');
+                }
             }
         });
 
@@ -8825,7 +9232,7 @@
     <script>
         // لو لم تعمل وحدة اللعبة (متصفح قديم أو حجب للملفات)، تظهر رسالة بدل أزرار ميتة
         setTimeout(function () {
-            if (window.__tahadiBooted) return;
+            if (window.__tahadiBooted || window.__storageBlocked) return;
             var box = document.getElementById('boot-error');
             var detail = document.getElementById('boot-error-detail');
             if (detail) detail.textContent = 'لم تبدأ وحدة الجافاسكربت.';
@@ -8834,7 +9241,7 @@
         window.addEventListener('error', function (e) {
             var box = document.getElementById('boot-error');
             var detail = document.getElementById('boot-error-detail');
-            if (box && !window.__tahadiBooted) {
+            if (box && !window.__tahadiBooted && !window.__storageBlocked) {
                 if (detail) detail.textContent = (e && e.message) ? e.message : '';
                 box.classList.remove('hidden');
             }
