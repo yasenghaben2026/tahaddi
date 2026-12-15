@@ -4,11 +4,11 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>تحدي الشلة | لعبة التحديات والأسئلة أونلاين</title>
-    <meta name="description" content="تحدي الشلة: أسئلة وتحديات سريعة مع أصحابك، ٦٠ ثانية لكل دور. العبوا أونلاين من أجهزتكم أو على جهاز واحد، من غير تحميل ومن غير حساب.">
+    <meta name="description" content="تحدي الشلة: أسئلة وتحديات سريعة مع أصحابك، ٣٥ ثانية للسؤال و٩٠ للتحدي. العبوا أونلاين من أجهزتكم أو على جهاز واحد، من غير تحميل ومن غير حساب.">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="شلة">
     <meta property="og:title" content="تحدي الشلة — أسئلة وتحديات مع أصحابك">
-    <meta property="og:description" content="أسئلة وتحديات سريعة، ٦٠ ثانية لكل دور. العبوا أونلاين من أجهزتكم أو على جهاز واحد بالتبادل.">
+    <meta property="og:description" content="أسئلة وتحديات سريعة، ٣٥ ثانية للسؤال و٩٠ للتحدي. العبوا أونلاين من أجهزتكم أو على جهاز واحد بالتبادل.">
     <meta property="og:locale" content="ar_EG">
     <meta property="og:image" content="https://yasenghaben2026.github.io/tahaddi/og.png">
     <meta property="og:image:width" content="1200">
@@ -16,7 +16,7 @@
     <meta property="og:image:alt" content="شلة — تحدي الشلة">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="تحدي الشلة — أسئلة وتحديات مع أصحابك">
-    <meta name="twitter:description" content="أسئلة وتحديات سريعة، ٦٠ ثانية لكل دور.">
+    <meta name="twitter:description" content="أسئلة وتحديات سريعة، ٣٥ ثانية للسؤال و٩٠ للتحدي.">
     <meta name="twitter:image" content="https://yasenghaben2026.github.io/tahaddi/og.png">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
@@ -118,12 +118,12 @@
         #screen-game > #card-rating-box { order: 3; }
         #screen-game > #level-dashboard { order: 4; }
         #screen-game > #question-scope-bar { order: 6; }
-        #screen-game > #ingame-invite-bar { order: 7; }
+        #screen-game > #ingame-invite-bar { order: ٧; }
         /* شريط النقاط: لما اللاعبين يزيدوا عن المساحة، الطرف بيتلاشى عشان يبان إن فيه باقي */
-        #mini-scoreboard { scrollbar-width: thin; scrollbar-color: #475569 transparent; }
+        #mini-scoreboard { scrollbar-width: thin; scrollbar-color: #٤٧٥٥٦٩ transparent; }
         #mini-scoreboard.has-overflow {
-            -webkit-mask-image: linear-gradient(to left, #000 0, #000 86%, transparent 100%);
-            mask-image: linear-gradient(to left, #000 0, #000 86%, transparent 100%);
+            -webkit-mask-image: linear-gradient(to left, #٠٠٠ ٠, #٠٠٠ ٨٦%, transparent ١٠٠%);
+            mask-image: linear-gradient(to left, #٠٠٠ ٠, #٠٠٠ ٨٦%, transparent ١٠٠%);
         }
     </style>
 </head>
@@ -223,7 +223,7 @@
                     <span class="bg-gradient-to-l from-pink-500 via-purple-400 to-indigo-400 bg-clip-text text-transparent">في أقوى تحدي تفاعلي!</span>
                 </h2>
                 <p class="text-slate-400 text-sm sm:text-base max-w-lg mx-auto leading-relaxed">
-                    أنشئ غرفة بكودك المخصص، اختر اللعب الفردي أو الجماعي مع فريقك، وشارك الرابط لينضم أصدقاؤك من أجهزتهم!
+                    اعمل غرفة بكودك. العب لوحدك، أو ابعت الرابط لأصحابك يلعبوا معاك من أجهزتهم.
                 </p>
             </div>
 
@@ -234,8 +234,8 @@
                         <i class="fas fa-clock-rotate-left"></i>
                     </div>
                     <div>
-                        <p class="text-xs font-extrabold text-amber-300">لديك لعبة محفوظة سابقة</p>
-                        <p id="saved-session-info" class="text-[11px] text-slate-300">اضغط لاستكمال اللعب من حيث توقفت</p>
+                        <p class="text-xs font-extrabold text-amber-300">عندك لعبة محفوظة</p>
+                        <p id="saved-session-info" class="text-[11px] text-slate-300">دوس عشان تكمّل من حيث وقفت</p>
                     </div>
                 </div>
                 <button onclick="restoreSavedSession()" class="px-4 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs shrink-0 btn-press">
@@ -253,7 +253,7 @@
                     </div>
                     <h3 class="text-xl font-extrabold text-white mb-1">إنشاء غرفة جديدة</h3>
                     <p class="text-slate-400 text-xs leading-relaxed mb-4">
-                        حدد كود غرفتك الخاص، ثم اختر اللعب بمفردك أو مع فريقك عبر رابط الدعوة المباشر.
+                        حدد كود غرفتك الخاص، ثم اختار اللعب بمفردك أو مع فريقك عبر رابط الدعوة المباشر.
                     </p>
                     <span class="inline-flex items-center gap-1.5 text-indigo-400 text-xs font-bold">
                         <span>إنشاء غرفة الآن</span>
@@ -267,7 +267,7 @@
                     <div class="w-14 h-14 rounded-2xl bg-gradient-to-br from-pink-500 to-rose-600 flex items-center justify-center text-white text-2xl shadow-lg shadow-pink-500/30 mb-4">
                         <i class="fas fa-right-to-bracket"></i>
                     </div>
-                    <h3 class="text-xl font-extrabold text-white mb-1">انضمام / استكمال غرفة</h3>
+                    <h3 class="text-xl font-extrabold text-white mb-1">انضمام أو استكمال غرفة</h3>
                     <p class="text-slate-400 text-xs leading-relaxed mb-4">
                         أدخل كود الغرفة واسمك للانضمام إلى فريقك من جهازك الخاص أو لإكمال لعبتك السابقة.
                     </p>
@@ -301,15 +301,15 @@
                         <i class="fas fa-shield-halved text-indigo-400"></i>
                         <span>إنشاء غرفة أونلاين جديدة</span>
                     </h4>
-                    <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">إغلاق</button>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">اقفل</button>
                 </div>
 
                 <!-- Privacy & Rejoin Note -->
                 <div class="p-3.5 rounded-2xl bg-amber-500/15 border border-amber-500/40 flex items-start gap-3">
                     <i class="fas fa-triangle-exclamation text-amber-400 text-lg mt-0.5"></i>
                     <p class="text-xs text-amber-100 leading-relaxed font-semibold">
-                        <strong class="text-amber-300 block mb-0.5">ملاحظة هامة للخصوصية والاستكمال:</strong>
-                        اختر كوداً سهلاً (أرقام أو حروف أو كلاهما) لا تنساه واحفظه؛ فهو مفتاح خصوصية غرفتك، وإذا خرجت من اللعبة يمكنك العودة وإكمالها في أي وقت بإدخال هذا الكود واسمك!
+                        <strong class="text-amber-300 block mb-0.5">خلي الكود معاك عشان ترجع للغرفة:</strong>
+                        اختار كود سهل تفتكره واحفظه. الكود هو اللي بيدخّل الناس غرفتك، فمتشاركوش برّه الشلة.، وإذا خرجت من اللعبة يمكنك العودة وإكمالها في أي وقت بإدخال هذا الكود واسمك!
                     </p>
                 </div>
 
@@ -319,7 +319,7 @@
                         <input id="create-host-name" type="text" maxlength="18" placeholder="مثال: محمد" class="w-full px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-white focus:outline-none focus:border-indigo-500 font-bold">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 mb-1.5">كود الغرفة المخصص (٦ إلى ١٢ حرف أو رقم)</label>
+                        <label class="block text-xs font-bold text-slate-400 mb-1.5">كود الغرفة المخصص (٦ - ١٢ حرف أو رقم)</label>
                         <div class="flex gap-2 items-stretch">
                             <input id="create-room-code" type="text" maxlength="12" placeholder="٦ حروف أو أرقام على الأقل، مثال: SHILLA" class="flex-1 min-w-0 px-3 py-3 rounded-2xl bg-slate-900/90 border border-slate-700 text-white uppercase tracking-wider text-center focus:outline-none focus:border-indigo-500 font-black text-base">
                             <button type="button" id="btn-random-code" onclick="suggestRandomRoomCode()" class="shrink-0 px-3 py-2 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-indigo-500/50 text-indigo-200 text-[11px] font-extrabold btn-press flex flex-col items-center justify-center gap-0.5 leading-tight">
@@ -351,9 +351,9 @@
                 <div class="flex items-center justify-between">
                     <h4 class="font-extrabold text-white flex items-center gap-2">
                         <i class="fas fa-key text-pink-400"></i>
-                        <span>الانضمام أو استكمال لعبة أونلاين</span>
+                        <span>ادخل أو كمّل لعبة أونلاين</span>
                     </h4>
-                    <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">إغلاق</button>
+                    <button onclick="closeModal()" class="text-slate-400 hover:text-white text-sm">اقفل</button>
                 </div>
                 <p class="text-xs text-slate-400">
                     أدخل كود الغرفة الذي وصلك من صديقك (أو كود غرفتك السابقة لإكمال اللعب) واكتب اسمك:
@@ -371,7 +371,7 @@
                 <div id="join-room-error" class="hidden p-3.5 rounded-2xl bg-rose-500/15 border border-rose-500/50 text-xs text-rose-100 font-bold leading-relaxed"></div>
                 <button id="join-retry-btn" onclick="joinFromModal()" class="hidden w-full py-3 rounded-2xl bg-slate-800 border border-slate-600 text-white text-xs font-extrabold btn-press">جرّب تاني</button>
                 <button onclick="joinFromModal()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-extrabold shadow-lg shadow-pink-600/30 btn-press">
-                    دخول الغرفة الآن <i class="fas fa-bolt mr-1"></i>
+                    ادخل الغرفة <i class="fas fa-bolt mr-1"></i>
                 </button>
             </div>
         </section>
@@ -390,7 +390,7 @@
                         <i class="fas fa-scale-balanced"></i>
                     </div>
                     <div>
-                        <h3 class="text-base font-black text-white">لضمان عدالة النتائج: كيف ستلعب في هذه الغرفة؟</h3>
+                        <h3 class="text-base font-black text-white">هتلعبوا إزاي في الغرفة دي؟</h3>
                         <p class="text-xs text-slate-400">اختر نظام اللعب المناسب لجولتك الحالية</p>
                     </div>
                 </div>
@@ -401,7 +401,7 @@
                             <span class="font-black text-sm text-white"><i class="fas fa-user text-indigo-400 ml-1.5"></i> لعب فردي (لوحدك)</span>
                             <span id="badge-style-solo" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-indigo-500 text-white">مُفعّل</span>
                         </div>
-                        <p class="text-[11px] text-slate-400 leading-relaxed">ابدأ اللعب فوراً بمفردك لاختبار معلوماتك وسرعتك دون انتظار.</p>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">العب لوحدك على طول، من غير ما تستنى حد.</p>
                     </button>
 
                     <button id="btn-style-team" onclick="setRoomPlayStyle('team')" class="p-4 rounded-2xl border-2 text-right transition-all btn-press bg-slate-900/90 border-slate-700 hover:border-pink-400">
@@ -409,7 +409,7 @@
                             <span class="font-black text-sm text-white"><i class="fas fa-users text-pink-400 ml-1.5"></i> لعب جماعي (مع فريق)</span>
                             <span id="badge-style-team" class="hidden text-[10px] font-black px-2 py-0.5 rounded-full bg-pink-500 text-white">مُفعّل</span>
                         </div>
-                        <p class="text-[11px] text-slate-400 leading-relaxed">ينتظر دخول صديق واحد على الأقل عبر الرابط أو الكود قبل البدء لعدالة المنافسة.</p>
+                        <p class="text-[11px] text-slate-400 leading-relaxed">محتاج صديق واحد على الأقل يدخل بالرابط أو الكود قبل ما نبدأ.</p>
                     </button>
                 </div>
             </div>
@@ -465,8 +465,8 @@
             <div class="glass-card rounded-3xl p-6 space-y-5">
                 <div class="flex items-center justify-between">
                     <div>
-                        <h3 id="lobby-players-title" class="text-xl font-black text-white">اللاعبون المتواجدون في الغرفة</h3>
-                        <p id="lobby-players-subtitle" class="text-xs text-slate-400">قائمة المشاركين الجاهزين للجولة</p>
+                        <h3 id="lobby-players-title" class="text-xl font-black text-white">اللاعبين اللي في الغرفة</h3>
+                        <p id="lobby-players-subtitle" class="text-xs text-slate-400">اللي جاهزين يلعبوا</p>
                     </div>
                     <div class="flex items-center gap-2 bg-slate-900/90 px-3 py-1.5 rounded-2xl border border-slate-700/70">
                         <span class="text-xs text-slate-400 font-bold">العدد:</span>
@@ -479,7 +479,7 @@
                     <i class="fas fa-user-clock text-pink-400 text-xl animate-pulse"></i>
                     <div class="text-xs text-pink-100 leading-relaxed">
                         <strong class="text-pink-300 block">بانتظار انضمام لاعب ثانٍ على الأقل عبر الرابط أو الكود...</strong>
-                        لقد اخترت اللعب مع فريق؛ شارك الرابط أعلاه مع أصدقائك وسيتفعل زر البدء تلقائياً فور دخول أول صديق (أو يمكنك التبديل للعب الفردي أعلاه).
+                        مستنيين لاعب تاني يدخل بالرابط أو الكود. ابعت الرابط لأصحابك وزر البدء هيتفعّل لوحده، أو بدّل للعب الفردي فوق.
                     </div>
                 </div>
 
@@ -487,11 +487,11 @@
                 <div id="local-only-setup-controls" class="space-y-4">
                     <div class="flex items-center gap-2 overflow-x-auto pb-1">
                         <span class="text-xs text-slate-400 font-bold shrink-0">تعبئة سريعة:</span>
-                        <button onclick="setQuickPlayerCount(1)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">1 لاعب (فردي)</button>
-                        <button onclick="setQuickPlayerCount(2)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">2 لاعبين</button>
-                        <button onclick="setQuickPlayerCount(3)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">3 لاعبين</button>
-                        <button onclick="setQuickPlayerCount(4)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">4 لاعبين</button>
-                        <button onclick="setQuickPlayerCount(5)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">5 لاعبين</button>
+                        <button onclick="setQuickPlayerCount(1)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">١ لاعب (فردي)</button>
+                        <button onclick="setQuickPlayerCount(2)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">٢ لاعبين</button>
+                        <button onclick="setQuickPlayerCount(3)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">٣ لاعبين</button>
+                        <button onclick="setQuickPlayerCount(4)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">٤ لاعبين</button>
+                        <button onclick="setQuickPlayerCount(5)" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-indigo-600 text-xs font-bold transition-colors shrink-0">٥ لاعبين</button>
                     </div>
 
                     <form onsubmit="handleAddPlayer(event)" class="flex gap-2">
@@ -512,10 +512,10 @@
                 <div id="lobby-settings-bar" class="pt-3 border-t border-slate-800 flex flex-wrap items-center justify-between gap-3">
                     <div class="flex items-center gap-2">
                         <i class="fas fa-layer-group text-amber-400"></i>
-                        <span class="text-xs font-bold text-slate-300">عدد الجولات لكل مرحلة:</span>
+                        <span class="text-xs font-bold text-slate-300">مدة اللعب:</span>
                     </div>
                     <div class="px-3 py-2 rounded-xl bg-emerald-500/10 border border-emerald-500/40 text-emerald-200 text-xs font-bold">
-                        لعب مفتوح: من غير عدد جولات — العبوا زي ما تحبوا
+                        لعب مفتوح، من غير عدد جولات
                     </div>
                     <select id="rounds-per-level-select" class="hidden" onchange="updateRoundsSetting(this.value)">
                         <option value="8" selected>8</option>
@@ -526,7 +526,7 @@
                             <span class="text-xs font-bold text-slate-300">بطاقاتي بس</span>
                         </label>
                         <p class="w-full text-[11px] text-slate-400">لما تفعلها، اللعبة تستخدم بطاقاتكم بس، من غير الأسئلة والتحديات الجاهزة.</p>
-                        <span id="custom-only-hint" class="text-[11px] text-slate-400">لا توجد بطاقات مخصصة بعد</span>
+                        <span id="custom-only-hint" class="text-[11px] text-slate-400">مفيش بطاقات مخصصة لسه</span>
                     </div>
                 </div>
             </div>
@@ -594,7 +594,7 @@
                 <div class="flex items-center justify-between">
                     <div class="flex items-center gap-2.5">
                         <span id="level-badge" class="px-3 py-1 rounded-xl text-xs font-black bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">
-                            المرحلة 1: البداية
+                            المرحلة ١: البداية
                         </span>
                         <span id="points-multiplier-badge" class="text-xs font-bold text-amber-400">
                             <i class="fas fa-star ml-0.5"></i> +10 / -5
@@ -605,7 +605,7 @@
                     </div>
                 </div>
                 <!-- Progress Bar -->
-                <div class="w-full h-2.5 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800">
+                <div class="hidden w-full h-2.5 bg-slate-900 rounded-full overflow-hidden p-0.5 border border-slate-800" aria-hidden="true">
                     <div id="level-progress-bar" class="h-full rounded-full bg-gradient-to-l from-pink-500 via-purple-500 to-indigo-500 transition-all duration-500" style="width: 15%"></div>
                 </div>
                 <!-- Mini Scoreboard Strip -->
@@ -617,7 +617,7 @@
                 <span class="inline-block px-3 py-1 rounded-full bg-indigo-500/20 text-indigo-300 text-xs font-bold">دور جديد</span>
                 <h3 class="text-xl font-black text-white">مرّر الجوال إلى</h3>
                 <p id="handoff-player-name" class="text-3xl font-black text-amber-300">اللاعب</p>
-                <p class="text-xs text-slate-400">لا تفتح البطاقة قبل أن يستلم الجهاز صاحب الدور.</p>
+                <p class="text-xs text-slate-400">متفتحش البطاقة قبل ما صاحب الدور يمسك الموبايل.</p>
                 <button onclick="startTurnAfterHandoff()" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-500 hover:to-purple-500 text-white font-black text-base shadow-lg btn-press">
                     أنا <span id="handoff-btn-name">اللاعب</span> — ابدأ
                 </button>
@@ -630,7 +630,7 @@
                         تحديد نقطة البداية
                     </span>
                     <h3 class="text-xl sm:text-2xl font-black text-white">عجلة اختيار أول لاعب يبدأ!</h3>
-                    <p class="text-xs text-slate-400 mt-1">تدور العجلة مرة واحدة فقط لتحديد البادئ، وبعدها ينتقل الدور بالترتيب تلقائياً!</p>
+                    <p class="text-xs text-slate-400 mt-1">العجلة بتلف مرة واحدة بس، وبعد كده الدور بيمشي بالترتيب.</p>
                 </div>
 
                 <!-- Wheel Container -->
@@ -640,7 +640,7 @@
                     <canvas id="wheel-canvas" width="320" height="320" class="w-full h-full rounded-full transition-transform duration-[3200ms] ease-[cubic-bezier(0.15,0.85,0.15,1)]"></canvas>
                     <button id="btn-spin-center" onclick="spinWheel()" class="absolute w-16 h-16 rounded-full bg-gradient-to-br from-amber-400 to-orange-600 border-4 border-slate-900 text-slate-950 font-black text-xs shadow-xl flex flex-col items-center justify-center z-10 hover:scale-105 active:scale-95 transition-transform">
                         <i class="fas fa-play text-sm mb-0.5"></i>
-                        <span>أدر</span>
+                        <span>لُف</span>
                     </button>
                 </div>
 
@@ -649,7 +649,7 @@
 
                 <div class="pt-2">
                     <button id="btn-spin-main" onclick="spinWheel()" class="w-full sm:w-auto px-10 py-3.5 rounded-2xl bg-gradient-to-r from-amber-500 to-orange-600 hover:from-amber-400 hover:to-orange-500 text-slate-950 font-black text-base shadow-lg shadow-amber-500/25 btn-press">
-                        <i class="fas fa-sync-alt ml-1.5"></i> تدوير العجلة الآن!
+                        <i class="fas fa-sync-alt ml-1.5"></i> لُف العجلة
                     </button>
                 </div>
             </div>
@@ -665,7 +665,7 @@
                     <h3 id="selected-player-name" class="text-3xl sm:text-4xl font-black text-white tracking-tight">
                         اسم اللاعب
                     </h3>
-                    <p id="choice-instruction-text" class="text-slate-400 text-sm">اختر نوع البطاقة لهذه الجولة (٣٥ ثانية للسؤال، و٩٠ ثانية للتحدي المكتوب):</p>
+                    <p id="choice-instruction-text" class="text-slate-400 text-sm">اختار نوع البطاقة (٣٥ ثانية للسؤال، ٩٠ للتحدي المكتوب):</p>
                 </div>
 
                 <!-- 3 Interactive Choice Buttons -->
@@ -708,7 +708,7 @@
                 <div id="choice-waiting-box" class="hidden p-5 rounded-3xl bg-slate-900/80 border border-slate-700 space-y-2">
                     <i class="fas fa-hourglass-half text-amber-400 text-2xl animate-pulse"></i>
                     <p id="choice-waiting-text" class="text-sm font-extrabold text-white">بانتظار صاحب الدور يختار نوع البطاقة...</p>
-                    <p class="text-[11px] text-slate-400 leading-relaxed">هو اللي بيختار، وإنت بتشوف البطاقة أول ما تبدأ.</p>
+                    <p class="text-[11px] text-slate-400 leading-relaxed">هو اللي بيختار، وإنت هتشوف البطاقة أول ما تبدأ.</p>
                 </div>
             </div>
 
@@ -719,9 +719,11 @@
                         🤝 سؤال أو تحدي من الفريق
                     </span>
                     <h3 id="team-author-headline" class="text-xl sm:text-2xl font-black text-white">
-                        جاري اختيار كاتب السؤال/التحدي من الفريق...
+                        بندوّر على حد من الفريق يكتب البطاقة...
                     </h3>
                 </div>
+
+                <p id="team-author-timer" class="hidden text-center text-xs font-bold text-amber-200" aria-live="off"></p>
 
                 <!-- Mini Wheel for Picking Team Author -->
                 <div id="mini-wheel-wrapper" class="relative w-56 h-56 mx-auto flex items-center justify-center">
@@ -732,7 +734,7 @@
                 <!-- Author Form (Only shown to the chosen team member!) -->
                 <div id="team-author-form-box" class="hidden space-y-4 pt-2 border-t border-slate-800">
                     <div class="p-3 rounded-2xl bg-emerald-500/15 border border-emerald-500/40 text-xs text-emerald-200 font-bold text-center">
-                        🎯 وقع الاختيار عليك! اكتب سؤالاً أو تحدياً ممتعاً ليحله <strong id="target-victim-name" class="text-amber-300">اللاعب</strong>:
+                        🎯 الاختيار وقع عليك! اكتب سؤال أو تحدي لـ <strong id="target-victim-name" class="text-amber-300">اللاعب</strong>:
                     </div>
 
                     <div class="grid grid-cols-2 gap-2.5">
@@ -751,51 +753,51 @@
 
                     <!-- Options for Team Question -->
                     <div id="team-author-options-wrap" class="space-y-2.5">
-                        <label class="block text-xs font-bold text-slate-400">الخيارات الأربعة (حدد الإجابة الصحيحة):</label>
+                        <label class="block text-xs font-bold text-slate-400">الاختيارات الأربعة (علّم على الإجابة الصح):</label>
                         <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
                             <div class="flex items-center gap-2 bg-slate-900 p-2 rounded-xl border border-slate-700">
                                 <input type="radio" name="team_correct_opt" value="0" checked class="accent-emerald-500 w-4 h-4">
-                                <input id="team-opt-0" type="text" placeholder="الخيار الأول (الصحيح)" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
+                                <input id="team-opt-0" type="text" placeholder="الاختيار الأول" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
                             </div>
                             <div class="flex items-center gap-2 bg-slate-900 p-2 rounded-xl border border-slate-700">
                                 <input type="radio" name="team_correct_opt" value="1" class="accent-emerald-500 w-4 h-4">
-                                <input id="team-opt-1" type="text" placeholder="الخيار الثاني" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
+                                <input id="team-opt-1" type="text" placeholder="الاختيار التاني" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
                             </div>
                             <div class="flex items-center gap-2 bg-slate-900 p-2 rounded-xl border border-slate-700">
                                 <input type="radio" name="team_correct_opt" value="2" class="accent-emerald-500 w-4 h-4">
-                                <input id="team-opt-2" type="text" placeholder="الخيار الثالث" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
+                                <input id="team-opt-2" type="text" placeholder="الاختيار التالت" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
                             </div>
                             <div class="flex items-center gap-2 bg-slate-900 p-2 rounded-xl border border-slate-700">
                                 <input type="radio" name="team_correct_opt" value="3" class="accent-emerald-500 w-4 h-4">
-                                <input id="team-opt-3" type="text" placeholder="الخيار الرابع" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
+                                <input id="team-opt-3" type="text" placeholder="الاختيار الرابع" class="bg-transparent text-white text-xs font-bold w-full focus:outline-none">
                             </div>
                         </div>
                     </div>
 
                     <button onclick="submitTeamCustomCard()" class="w-full py-3.5 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm shadow-lg btn-press">
-                        إرسال التحدي/السؤال وبدء المؤقت 🚀
+                        ابعت البطاقة وابدأ المؤقت 🚀
                     </button>
                 </div>
 
                 <!-- Waiting Message for Other Players -->
                 <div id="team-author-waiting-box" class="hidden p-4 rounded-2xl bg-slate-900/90 border border-slate-700 text-center space-y-2">
                     <i class="fas fa-pen-nib text-emerald-400 text-2xl animate-bounce"></i>
-                    <p class="text-sm font-extrabold text-white">يقوم <span id="waiting-author-name" class="text-emerald-400">اللاعب</span> الآن بكتابة السؤال أو التحدي...</p>
-                    <p class="text-xs text-slate-400">استعد! سيبدأ مؤقت البطاقة فور إرساله.</p>
+                    <p class="text-sm font-extrabold text-white"><span id="waiting-author-name" class="text-emerald-400">اللاعب</span> بيكتب سؤال أو تحدي...</p>
+                    <p class="text-xs text-slate-400">استعد، المؤقت بيبدأ أول ما يبعتها.</p>
                 </div>
             </div>
 
             <!-- PHASE E: EXHAUSTED (هذا اللاعب خلص اللي ما شافه) -->
             <div id="phase-exhausted" class="hidden glass-card rounded-3xl p-6 space-y-4 card-pop text-center">
                 <span class="inline-block px-3.5 py-1 rounded-full bg-amber-500/20 border border-amber-500/40 text-amber-200 text-xs font-extrabold">
-                    خلصت بطاقاتك
+                    خلصت البطاقات المتاحة
                 </span>
                 <h3 id="exhausted-title" class="text-xl sm:text-2xl font-black text-white">خلصت البطاقات اللي ما شفتها</h3>
                 <p class="text-sm text-slate-300 leading-relaxed">
-                    <strong id="exhausted-name" class="text-amber-300">اللاعب</strong> <span id="exhausted-reason">شاف كل البطاقات المتاحة. اللعبة واقفة هنا مؤقتاً، ومحدش خارج منها.</span>
+                    <strong id="exhausted-name" class="text-amber-300">اللاعب</strong> <span id="exhausted-reason">شاف كل البطاقات المتاحة. اللعبة واقفة مؤقتاً لحد ما نضيف بطاقات، ومحدش خرج.</span>
                 </p>
                 <div class="p-3.5 rounded-2xl bg-slate-900/85 border border-slate-800 space-y-1">
-                    <p class="text-xs font-bold text-slate-300">بطاقات جديدة اتضافت: <span id="exhausted-progress" class="text-emerald-300 font-black">0</span> من 5</p>
+                    <p class="text-xs font-bold text-slate-300">بطاقات جديدة: <span id="exhausted-progress" class="text-emerald-300 font-black">٠</span> من ٥</p>
                     <p class="text-[11px] text-slate-400 leading-relaxed">أي حد في الغرفة يقدر يضيف، وأول ما نوصل ٥ بطاقات نكمّل تلقائياً.</p>
                 </div>
                 <p id="exhausted-scope-note" class="hidden text-xs text-indigo-100 bg-indigo-500/10 border border-indigo-500/30 rounded-xl px-3 py-2 leading-relaxed"></p>
@@ -811,7 +813,7 @@
                         <i class="fas fa-plus ml-1"></i> ضيف بطاقة
                     </button>
                     <button id="btn-restart-deck" onclick="restartDeckForMe()" class="px-5 py-3 rounded-2xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 font-bold text-sm btn-press">
-                        كمّل من الأول عندي بس
+                        ابدأ من الأول عندي أنا بس
                     </button>
                 </div>
             </div>
@@ -866,16 +868,16 @@
                     <div id="remote-response-area" class="hidden space-y-3 pt-2">
                         <div id="active-player-input-box" class="space-y-2.5">
                             <label class="block text-xs font-bold text-indigo-300">
-                                <i class="fas fa-keyboard ml-1"></i> اكتب إجابتك بدقة (سيتم تدقيق العدد والكلمات تلقائياً):
+                                <i class="fas fa-keyboard ml-1"></i> اكتب إجابتك (هنتحقق من العدد والكلمات أوتوماتيك):
                             </label>
                             <textarea id="remote-answer-input" oninput="noteTyping()" onkeydown="noteTyping()" rows="2" placeholder="اكتب إجابتك هنا (افصل بين العناصر بمسافة أو فاصلة)..." class="w-full px-4 py-3 rounded-2xl bg-slate-900/95 border border-indigo-500/50 text-white text-sm font-bold focus:outline-none focus:border-indigo-400"></textarea>
                             <p id="answer-check-line" class="hidden text-[11px] font-bold text-rose-300 leading-relaxed"></p>
                             <div class="flex flex-col sm:flex-row gap-2">
                                 <button onclick="submitRemoteResponse(true)" class="flex-1 py-3 rounded-2xl bg-gradient-to-r from-emerald-600 to-teal-600 hover:from-emerald-500 hover:to-teal-500 text-white font-black text-sm shadow-lg btn-press">
-                                    <i class="fas fa-check-double ml-1"></i> إرسال وتدقيق الإجابة (+<span class="auto-win-pts">10</span>)
+                                    <i class="fas fa-check-double ml-1"></i> ابعت الإجابة (+<span class="auto-win-pts">١٠</span>)
                                 </button>
                                 <button onclick="submitRemoteResponse(false)" class="py-3 px-4 rounded-2xl bg-rose-500/20 hover:bg-rose-500/30 border border-rose-500/40 text-rose-300 font-bold text-xs btn-press">
-                                    انسحاب / تخطي (-<span class="auto-lose-pts">5</span>)
+                                    <span id="skip-answer-label">انسحاب (بدون خصم)</span>
                                 </button>
                             </div>
                         </div>
@@ -928,7 +930,7 @@
                     <!-- Lifelines Bar -->
                     <div id="lifelines-section" class="pt-3 border-t border-slate-800/90">
                         <div class="flex items-center justify-between mb-2">
-                            <span class="text-[11px] font-bold text-slate-400">وسائل المساعدة المتاحة لصاحب الدور:</span>
+                            <span class="text-[11px] font-bold text-slate-400">مساعدة لصاحب الدور:</span>
                         </div>
                         <div class="grid grid-cols-3 gap-2">
                             <button id="btn-lifeline-hint" onclick="useLifeline('hint')" class="py-2.5 px-2 rounded-2xl bg-slate-800/90 hover:bg-amber-500/20 border border-slate-700 hover:border-amber-500/50 text-amber-300 text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-1.5 transition-all btn-press disabled:opacity-40 disabled:pointer-events-none">
@@ -1011,11 +1013,11 @@
     <!-- MASSIVE +1050 CONTENT ENGINE & GAME LOGIC  -->
     <!-- ========================================== -->
     <script>
-        // V1: المتصفح مانع تخزين بيانات الموقع؟ الصفحة كلها هتقع، فنقولها بكلام مفهوم بدل رسالة تقنية
+        // V١: المتصفح مانع تخزين بيانات الموقع؟ الصفحة كلها هتقع، فنقولها بكلام مفهوم بدل رسالة تقنية
         (function () {
             var blocked = false;
             try {
-                localStorage.setItem('tahadi_probe', '1');
+                localStorage.setItem('tahadi_probe', '١');
                 localStorage.removeItem('tahadi_probe');
             } catch (e) { blocked = true; }
             window.__storageBlocked = blocked;
@@ -3027,6 +3029,22 @@
             return false;
         }
 
+        const ARABIC_DIGITS = '٠١٢٣٤٥٦٧٨٩';
+        function arNumber(value) {
+            return String(value).replace(/[0-9]/g, digit => ARABIC_DIGITS[Number(digit)]);
+        }
+        function amountText(value, singular, dual, plural, one, zero = '') {
+            const n = Math.abs(Number(value));
+            if (n === 0 && zero) return zero;
+            if (n === 1 && Number(value) > 0) return one;
+            if (n === 2 && Number(value) > 0) return dual;
+            return arNumber(value) + ' ' + (n >= 3 && n <= 10 ? plural : singular);
+        }
+        const durationText = n => amountText(n, 'ثانية', 'ثانيتين', 'ثواني', 'ثانية واحدة');
+        const playersText = n => amountText(n, 'لاعب', 'لاعبين', 'لاعبين', 'لاعب واحد');
+        const pointsText = n => amountText(n, 'نقطة', 'نقطتين', 'نقط', 'نقطة واحدة');
+        const cardsText = n => amountText(n, 'بطاقة', 'بطاقتين', 'بطاقات', 'بطاقة واحدة');
+
         function esc(value) {
             return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({
                 '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;'
@@ -3090,7 +3108,7 @@
             if (!rule) {
                 return uniqueTokens.length >= 2
                     ? { valid: true }
-                    : { valid: false, reason: 'الإجابة قصيرة جداً! يرجى كتابة إجابة واضحة ومفيدة.' };
+                    : { valid: false, reason: 'إجابتك قصيرة أوي. اكتب إجابة أوضح.' };
             }
 
             if (rule.type === 'count' || rule.type === 'words') {
@@ -3146,7 +3164,7 @@
                 const normExp = normalizeArabic(rule.expected || '');
                 if (!normExp) return { valid: true };
                 if (matchesExpectedAnswer(normAns, normExp)) return { valid: true };
-                return { valid: false, reason: `الإجابة غير مطابقة. الإجابة الصحيحة: "${rule.expected}"` };
+                return { valid: false, reason: `الالإجابة مش مطابقة. الإجابة الصحيحة: "${rule.expected}"` };
             }
 
             if (rule.type === 'no_dots') {
@@ -3221,7 +3239,7 @@
             soundEnabled = !soundEnabled;
             const icon = document.getElementById('sound-icon');
             icon.className = soundEnabled ? 'fas fa-volume-high text-indigo-400' : 'fas fa-volume-xmark text-slate-500';
-            showToast(soundEnabled ? 'تم تفعيل المؤثرات الصوتية' : 'تم كتم الصوت');
+            showToast(soundEnabled ? 'الصوت اشتغل' : 'الصوت اتقفل');
         };
 
         // ==========================================
@@ -3363,6 +3381,10 @@
             currentPlayerId: null,
             teamAuthorId: null,
             teamAuthorName: null,
+            teamAuthorDeadline: null,
+            teamDrawUntil: null,
+            teamTried: [],
+            authorNotice: null,
             cardDeadline: null,
             currentCard: null,
             usedCardIds: loadGlobalUsedCards(),
@@ -3787,7 +3809,7 @@
             if (!hasQ && !hasC) return;
             gameState.exhausted = null;
             gameState.phase = 'choice';
-            gameState.choiceDeadline = Date.now() + 30000;
+            gameState.choiceDeadline = roomNow() + 30000;
             showToast('الأقسام اتوسّعت، واللعب رجع يكمّل.', 'success');
         }
 
@@ -3820,10 +3842,10 @@
             const total = all.length;
             const remaining = all.filter(c => c && !used.has(c.id)).length;
             const totalEl = document.getElementById('total-cards-count');
-            if (totalEl) totalEl.innerText = total;
+            if (totalEl) totalEl.innerText = arNumber(total);
             const remEl = document.getElementById('remaining-cards-count');
-            if (remEl) remEl.innerText = remaining;
-            document.querySelectorAll('.bank-total').forEach(el => el.innerText = total);
+            if (remEl) remEl.innerText = arNumber(remaining);
+            document.querySelectorAll('.bank-total').forEach(el => el.innerText = arNumber(total));
             BANK_TOTAL = total;
         }
         let BANK_TOTAL = 0;
@@ -3981,7 +4003,7 @@
             console.error('room write failed', err);
             if (cloudWarned) return;
             cloudWarned = true;
-            showToast('تعذّر إرسال تحديث الغرفة. تأكد من الاتصال بالإنترنت، فالتحديثات لن تصل لأصدقائك الآن.', 'warning');
+            showToast('التحديث ماوصلش لأصحابك. اتأكد من النت وجرّب تاني.', 'warning');
         }
 
         let visibleErrors = 0;
@@ -4007,7 +4029,7 @@
             console.error(where, err);
             if (visibleErrors >= 3) return;
             visibleErrors++;
-            showToast('حصل خطأ غير متوقع. جرّب تاني، ولو استمر أعد تحميل الصفحة.', 'error');
+            showToast('حصل خطأ. جرّب تاني، ولو لسه موجود حدّث الصفحة.', 'error');
         }
 
         window.addEventListener('error', (e) => reportError('خطأ في الصفحة', e.error || e.message));
@@ -4068,15 +4090,15 @@
             const count = myCardsCount();
             const badge = document.getElementById('my-cards-count');
             if (badge) {
-                badge.innerText = count;
+                badge.innerText = arNumber(count);
                 badge.classList.toggle('hidden', count === 0);
             }
             const hint = document.getElementById('custom-only-hint');
             const toggle = document.getElementById('custom-only-toggle');
             if (hint) {
                 hint.innerText = count === 0
-                    ? 'لا توجد بطاقات مخصصة بعد'
-                    : `${count} بطاقة مخصصة${gameState.customOnly ? ' • تُلعب وحدها' : ''}`;
+                    ? 'مفيش بطاقات مخصصة لسه'
+                    : `${cardsText(count)} مخصصة${gameState.customOnly ? ' • بنلعب بيها بس' : ''}`;
             }
             if (toggle) {
                 toggle.checked = !!gameState.customOnly;
@@ -4096,7 +4118,7 @@
                 return;
             }
             if (value && myCardsCount() === 0) {
-                showToast('أضف بطاقة مخصصة واحدة على الأقل أولاً', 'warning');
+                showToast('ضيف بطاقة واحدة على الأقل الأول.', 'warning');
                 updateMyCardsUI();
                 return;
             }
@@ -4119,6 +4141,7 @@
 
         // ===== تصويت الفريق على الإجابات اللي محتاجة حكم =====
         const VOTE_MS = 20000;
+        const HOST_RULING_MS = 15000;
 
         function eligibleVoters(pv) {
             if (!pv) return [];
@@ -4147,18 +4170,17 @@
         function voteSummaryText(pv) {
             const t = voteTally();
             const elig = eligibleVoters(pv);
-            return `صوّت ${t.total} من ${elig.length} • صح ${t.yes} • غلط ${t.no}`;
+            return `صوّت ${arNumber(t.total)} من ${arNumber(elig.length)} • صح ${arNumber(t.yes)} • غلط ${arNumber(t.no)}`;
         }
 
         // المنشئ لازم يحكم بنفسه؟ (تعادل، أو محدش صوّت خالص)
         function hostMustBreakVote(pv) {
             if (!pv || gameState.answerRevealed) return false;
             const t = voteTally();
+            const due = pv.deadline && roomNow() >= pv.deadline;
+            if (!due && t.total < eligibleVoters(pv).length) return false;
             const outcome = voteOutcome();
-            const deadlinePassed = pv.deadline ? Date.now() > pv.deadline : false;
-            if (outcome === 'tie') return pv.byId !== gameState.hostId;
-            if (outcome === 'none') return deadlinePassed;
-            return false;
+            return (outcome === 'tie' && pv.byId !== gameState.hostId) || (outcome === 'none' && due);
         }
 
         // الحسم: الأغلبية بتحكم، والتعادل بيرجع للمنشئ، ومحدش صوّت → المنشئ
@@ -4167,7 +4189,7 @@
             if (!pv || gameState.answerRevealed) return false;
             const elig = eligibleVoters(pv);
             const t = voteTally();
-            const deadlinePassed = pv.deadline ? Date.now() > pv.deadline : false;
+            const deadlinePassed = pv.deadline ? roomNow() > pv.deadline : false;
             const everyoneVoted = elig.length ? t.total >= elig.length : true;
             if (!everyoneVoted && !deadlinePassed) return false;
 
@@ -4177,24 +4199,33 @@
             }
             const outcome = voteOutcome();
             if (outcome === 'accept') {
-                applyVerdict(true, `تصويت الفريق: ${t.yes} صح مقابل ${t.no} غلط`);
+                applyVerdict(true, `تصويت الفريق: ${arNumber(t.yes)} صح مقابل ${arNumber(t.no)} غلط`);
                 return true;
             }
             if (outcome === 'reject') {
-                applyVerdict(false, `تصويت الفريق: ${t.no} غلط مقابل ${t.yes} صح`);
+                applyVerdict(false, `تصويت الفريق: ${arNumber(t.no)} غلط مقابل ${arNumber(t.yes)} صح`);
                 return true;
             }
             if (outcome === 'tie' && pv.byId === gameState.hostId) {
-                applyVerdict(false, 'تعادل الأصوات، والمنشئ هو اللي جاوب فمش بيحكم لنفسه');
+                applyVerdict(false, 'تعادل الأصوات، وصاحب الإجابة هو المنشئ فمش هيحكم لنفسه');
                 return true;
             }
-            // تعادل (والمنشئ مش هو اللي جاوب) أو محدش صوّت → المنشئ يحكم من اللوحة
+            if (!hostMustBreakVote(pv)) return false;
+            if (!pv.rulingDeadline) {
+                pv.rulingDeadline = (deadlinePassed ? pv.deadline : roomNow()) + HOST_RULING_MS;
+                return true;
+            }
+            if (roomNow() >= pv.rulingDeadline) {
+                applyVerdict(true, 'اللعبة قبلت الإجابة تلقائي عشان وقت حكم المنشئ خلص.');
+                return true;
+            }
             return false;
         }
 
         // تحديث عدّاد التصويت كل ثانية على كل الأجهزة
         setInterval(() => {
             if (gameState.pendingVerdict && !gameState.answerRevealed) renderVerdictPanel();
+            if (gameState.phase === 'team_author' && !isHost()) renderTeamAuthorUI();
         }, 1000);
 
         function safeVoteMap(raw) {
@@ -4299,7 +4330,7 @@
             const saveObj = {
                 ...gameState,
                 isSpinning: false,
-                savedAt: Date.now(),
+                savedAt: roomNow(),
                 // بعد الكشف تصبح الإجابة معلنة، فتُبثّ عشان يظهر الخيار الصحيح للجميع
                 currentCard: gameState.currentCard
                     ? (gameState.answerRevealed ? { ...gameState.currentCard } : stripCardSecrets(gameState.currentCard))
@@ -4374,6 +4405,7 @@
             if (!uid) return { ok: false, reason: 'noauth' };
             const payload = { ...toCloudDoc(buildSaveObject()), hostUid: uid, memberUids: [uid], cardIndex: { total: 0, byAuthor: {} } };
             try {
+                putRoomClock(payload);
                 await setDoc(roomDocRef(code), payload, { merge: false });
                 return { ok: true };
             } catch (err) {
@@ -4426,7 +4458,7 @@
                     letter: safeStr(rule.letter, 5),
                     forbidden: safeStr(rule.forbidden, 5)
                 } : null,
-                at: safeNum(card.addedAt, 1, 4102444800000, Date.now())
+                at: safeNum(card.addedAt, 1, 4102444800000, roomNow())
             };
         }
         function cardFromDoc(raw) {
@@ -4550,7 +4582,7 @@
                 if (submission && oldReceipt && Number(oldReceipt.issued) >= submission.issued) return { status: oldReceipt.id === card.id ? oldReceipt.status : 'old' };
                 const players = Array.isArray(room.players) ? room.players : [];
                 let status = submission && card.rejectedText ? 'text' : 'ok';
-                let item = { ...card, addedAt: card.addedAt || Date.now() };
+                let item = { ...card, addedAt: card.addedAt || roomNow() };
                 delete item.rejectedText;
                 if (submission && (!(room.memberUids || []).includes(authorUid) || !players.some(p => p.id === item.authorId))) status = 'error';
                 if (status === 'ok' && item.targetId && !previousCard.exists()) {
@@ -4686,12 +4718,12 @@
         function mySignalPayload() {
             const me = (gameState.players || []).find(p => p.id === myDevicePlayerId) || {};
             const it = gameState.myIntents || {};
-            const t = v => safeNum(v, 0, 4102444800000, Date.now());
+            const t = v => safeNum(v, 0, 4102444800000, roomNow());
             return {
                 pid: safeStr(myDevicePlayerId, 60),
                 token: safeStr(localStorage.getItem('tahadi_device_token') || '', 80),
                 name: safeStr(me.name || myDevicePlayerName || '', 40),
-                at: Date.now(),
+                at: roomNow(),
                 seen: safeNum((gameState.seenCount || {})[myDevicePlayerId], 0, 6000, 0),
                 away: !!me.away,
                 left: (gameState.leftIds || []).includes(myDevicePlayerId),
@@ -4813,14 +4845,15 @@
                     return;
                 }
                 if (sig.vote && signalOnce(uid, 'vote', safeNum(sig.vote.at, 0, 4102444800000, 0))) {
-                    if (gameState.pendingVerdict && !gameState.answerRevealed) {
+                    if (gameState.pendingVerdict && !gameState.answerRevealed && !gameState.pendingVerdict.rulingDeadline
+                        && eligibleVoters(gameState.pendingVerdict).some(p => p.id === pid) && !(gameState.verdictVotes || {})[pid]) {
                         gameState.verdictVotes = { ...(gameState.verdictVotes || {}), [pid]: sig.vote.accept ? 'yes' : 'no' };
                         changed = true;
                     }
                 }
                 if (Array.isArray(sig.suggest)) handleCardSubmission(uid, player, sig.suggest[0]);
                 if (sig.card && signalOnce(uid, 'card', safeNum(sig.card.at, 0, 4102444800000, 0))) {
-                    synth.requestCard = { type: sig.card.type === 'challenge' ? 'challenge' : 'question', skip: !!sig.card.skip, byId: pid, at: sig.card.at };
+                    synth.requestCard = { type: ['challenge','team'].includes(sig.card.type) ? sig.card.type : 'question', skip: !!sig.card.skip, byId: pid, at: sig.card.at };
                 }
                 if (sig.choice && signalOnce(uid, 'choice', safeNum(sig.choice.at, 0, 4102444800000, 0))) {
                     synth.pendingChoice = { opt: safeStr(sig.choice.opt, 200), byId: pid, at: sig.choice.at };
@@ -4839,7 +4872,7 @@
                 }
                 if (sig.teamCard && signalOnce(uid, 'teamCard', safeNum(sig.teamCard.at, 0, 4102444800000, 0))) {
                     const tc = cardFromDoc(sig.teamCard);
-                    if (tc) synth.pendingTeamCard = tc;
+                    if (tc && pid === gameState.teamAuthorId && gameState.teamAuthorDeadline > roomNow()) synth.pendingTeamCard = {...tc, authorId:pid};
                 }
                 if (sig.back && signalOnce(uid, 'back', safeNum(sig.back, 0, 4102444800000, 0))) {
                     if (applyBackToChoiceFor(pid)) changed = true;
@@ -4860,7 +4893,7 @@
             if (!isFirebaseReady || !db || !collection || !onSnapshot) return;
             // كل نيّة أقدم من آخر كتابة اتقبلت في الغرفة اعتبرناها متطبقة، فما تتطبقش مرتين.
             // واللي اتكتب بعدها (إجابة في الطريق مثلاً) بيتطبق عادي.
-            signalsBaseline = safeNum(gameState.remoteSavedAt, 0, 4102444800000, 0) || (Date.now() - clockSkew);
+            signalsBaseline = safeNum(gameState.remoteSavedAt, 0, 4102444800000, 0) || (roomNow() - 1000);
             signalsUnsub = onSnapshot(signalsCol(code), (snap) => {
                 const list = [];
                 snap.forEach(d => {
@@ -4894,6 +4927,7 @@
                             // بلا انتظار: كتابة الشبكة لا يجوز أن تجمّد الأزرار على اتصال ضعيف
                             const cloud = toCloudDoc(saveObj);
                             cloud.hostUid = myUid();
+                            putRoomClock(cloud);
                             setDoc(roomDocRef(gameState.roomCode), cloud, { merge: true }).catch(err => {
                                 cloudWriteFailed(err);
                             });
@@ -4921,7 +4955,11 @@
                     if (snap.exists()) {
                         if (netBannerState === 'room' || netBannerState === 'gone') hideNetBanner();
                         if (roomRetryTimer) { clearTimeout(roomRetryTimer); roomRetryTimer = null; }
-                        try { applyRemoteState(snap.data()); } catch (e) { corruptRoomNotice(); }
+                        try {
+                            const data = snap.data();
+                            if (!snap.metadata?.hasPendingWrites && !snap.metadata?.fromCache) sampleRoomClock(data, code);
+                            applyRemoteState(data);
+                        } catch (e) { corruptRoomNotice(); }
                     } else {
                         roomGoneNotice();
                     }
@@ -4932,11 +4970,38 @@
             else if (signalsUnsub) { signalsUnsub(); signalsUnsub = null; }
         }
 
-        let clockSkew = 0;
+        let roomClock = null;
+        let fallbackClock = null;
+        function roomNow() {
+            if (gameState.mode !== 'online' || !gameState.roomCode) return Date.now();
+            const mono = performance.now();
+            if (roomClock?.code === gameState.roomCode) return Math.floor(roomClock.at + mono - roomClock.mono);
+            if (fallbackClock?.code !== gameState.roomCode) fallbackClock = {code:gameState.roomCode, at:Date.now(), mono};
+            return Math.floor(fallbackClock.at + mono - fallbackClock.mono);
+        }
+        function serverRoomNow() {
+            return roomClock?.code === gameState.roomCode && roomClock.server
+                ? Math.floor(roomClock.server + performance.now() - roomClock.mono) : roomNow();
+        }
+        function sampleRoomClock(remote, code) {
+            const sample = remote?.hostClock;
+            if (!sample || sample.uid !== remote.hostUid || Number(sample.epoch) !== (Number(remote.hostEpoch) || 0)) return;
+            const at = Number(sample.at);
+            const server = typeof sample.serverAt?.toMillis === 'function' ? sample.serverAt.toMillis() : Number(sample.serverAt);
+            const previous = roomClock?.code === code ? roomClock : null;
+            if (!(at > 0 && server > 0) || (previous && server <= previous.stamp)) return;
+            const mono = performance.now();
+            roomClock = {code, at:Math.max(at, previous ? previous.at + mono - previous.mono : 0),
+                server:Math.max(server, previous ? previous.server + mono - previous.mono : 0), mono, stamp:server};
+        }
+        function putRoomClock(payload) {
+            if (serverTimestamp && myUid()) payload.hostClock = {uid:myUid(), epoch:Number(payload.hostEpoch) || 0, at:roomNow(), serverAt:serverTimestamp()};
+        }
         let lastDeckNotice = 0;
         let lastRemoteAt = Date.now();
         let lastRestartRoom = '';
         let lastRestartAt = 0;
+        let lastAuthorNotice = '';
         let signalStuckShown = false;
         let hostQuietShown = false;
         let lastSuggestionNoticeAt = 0;
@@ -5127,7 +5192,6 @@
             lastRemoteAt = Date.now();
             const prevPhase = gameState.phase;
             const hostHere = isHost();
-            if (remote.savedAt) clockSkew = Date.now() - safeNum(remote.savedAt, 0, 4102444800000, Date.now());
 
             const remoteMemberUids = Array.isArray(remote.memberUids) ? new Set(remote.memberUids) : null;
             const remotePlayers = safePlayers(remote.players).filter(p => !p.uid || !remoteMemberUids || remoteMemberUids.has(p.uid));
@@ -5221,6 +5285,12 @@
                 currentPlayerId: ids.has(safeStr(remote.currentPlayerId, 60)) ? safeStr(remote.currentPlayerId, 60) : gameState.currentPlayerId,
                 teamAuthorId: ids.has(safeStr(remote.teamAuthorId, 60)) ? safeStr(remote.teamAuthorId, 60) : null,
                 teamAuthorName: safeStr(remote.teamAuthorName, 40),
+                teamAuthorDeadline: safeStamp(remote.teamAuthorDeadline),
+                teamDrawUntil: safeStamp(remote.teamDrawUntil),
+                teamTried: Array.isArray(remote.teamTried) ? remote.teamTried.map(v => safeStr(v, 60)).filter(Boolean).slice(0, 12) : [],
+                authorNotice: remote.authorNotice?.text && remote.authorNotice?.at ? {
+                    at: safeStamp(remote.authorNotice.at), text: safeStr(remote.authorNotice.text, 280)
+                } : null,
                 cardDeadline: safeStamp(remote.cardDeadline),
                 choiceDeadline: safeStamp(remote.choiceDeadline),
                 verdictDeadline: safeStamp(remote.verdictDeadline),
@@ -5241,6 +5311,7 @@
                     const pv = safeTextPending(remote.pendingVerdict);
                     if (!pv) return null;
                     pv.deadline = safeNum(remote.pendingVerdict && remote.pendingVerdict.deadline, 0, 4102444800000, 0);
+                    pv.rulingDeadline = safeStamp(remote.pendingVerdict?.rulingDeadline);
                     return pv;
                 })(),
                 verdictVotes: safeVoteMap(remote.verdictVotes),
@@ -5329,6 +5400,11 @@
             next.cardSuggestions = Array.from(suggestionsById.values()).slice(0, 20);
 
             gameState = next;
+            const authorNote = gameState.authorNotice;
+            if (authorNote && roomNow() - authorNote.at < 12000) {
+                const key = gameState.roomCode + ':' + authorNote.at;
+                if (key !== lastAuthorNotice) { lastAuthorNotice = key; showToast(authorNote.text, 'warning'); }
+            }
             if (outgoingRoomCard?.code === gameState.roomCode) {
                 const receipt = gameState.cardMeta[myUid()];
                 if (receipt?.id === outgoingRoomCard.request.id) {
@@ -5401,13 +5477,13 @@
                 if (hostId === myDevicePlayerId && hostEpoch >= hostClaim.epoch) {
                     const reason = hostClaim.reason;
                     hostClaim = null;
-                    lastTakeoverAt = Date.now();
+                    lastTakeoverAt = roomNow();
                     staleStreak = 0;
                     // القيادة اليدوية ليها رسالتها وقت الضغط، فما نكررهاش هنا
                     window.__pendingHostToast = reason === 'manual' ? null
                         : (reason === 'stale'
-                            ? 'منشئ الغرفة اختفى من دقيقة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.'
-                            : 'انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.');
+                            ? 'اتقطع اتصال منشئ الغرفة من دقيقة، فبقيت إنت منشئ الغرفة. تقدر تكمّل عادي.'
+                            : 'اتقطع اتصال منشئ الغرفة، فبقيت إنت منشئ الغرفة. كمّل عادي.');
                     // المنشئ الجديد محتاج بطاقات الغرفة من المجموعة الفرعية قبل أول سحب
                     roomCardsLoaded = false;
                     ensureRoomCardsLoaded();
@@ -5462,14 +5538,16 @@
         // كل ما يحتاج قراراً (سحب بطاقة، تصحيح، تحكيم) ينفّذه جهاز المنشئ فقط
         function handleHostDuties(remote) {
             if (!isHost()) return;
-            const now = Date.now();
+            const now = roomNow();
 
-            if (remote.requestCard && gameState.phase === 'choice') {
+            if (remote.requestCard && gameState.phase === 'choice' && remote.requestCard.byId === gameState.currentPlayerId) {
+                if (remote.requestCard.type === 'team') { startTeamAuthorChoice(); return; }
                 drawCardForTurn(remote.requestCard.type, !!remote.requestCard.skip);
                 persistState(true); renderGameUI();
                 return;
             }
-            if (remote.pendingTeamCard && gameState.phase === 'team_author') {
+            if (remote.pendingTeamCard && gameState.phase === 'team_author' && gameState.teamAuthorDeadline > now
+                && remote.pendingTeamCard.authorId === gameState.teamAuthorId) {
                 adoptTeamCard(remote.pendingTeamCard);
                 persistState(true); renderGameUI();
                 return;
@@ -5506,8 +5584,8 @@
                 const text = remote.pendingAnswer.text;
                 const card = gameState.currentCard;
                 if (card?.id?.startsWith('custom_') && card.validationRule?.type !== 'exact' && gameState.players.length > 1) {
-                    const until = Date.now() + VOTE_MS;
-                    gameState.pendingVerdict = {text, byId:gameState.currentPlayerId, at:Date.now(), deadline:until};
+                    const until = roomNow() + VOTE_MS;
+                    gameState.pendingVerdict = {text, byId:gameState.currentPlayerId, at:roomNow(), deadline:until};
                     gameState.verdictDeadline = until;
                     gameState.verdictVotes = {};
                     gameState.submittedResponse = text;
@@ -5540,7 +5618,7 @@
         document.addEventListener('visibilitychange', () => {
             try {
                 if (!document.hidden && isHost() && gameState.mode === 'online' && gameState.roomCode) {
-                    gameState.hostBeatAt = Date.now();
+                    gameState.hostBeatAt = serverRoomNow();
                     persistState(true);
                     // N5: التاب في الخلفية بيجمّد القرارات — نقول للاعب إننا رجعنا وبنحدّث
                     showToast('رجعت للصفحة، بحدّث الغرفة…', 'info');
@@ -5551,7 +5629,8 @@
         // نبضة كل ثانية على جهاز المنشئ: تنقذ الجولة من الغياب وتعتمد الإجابة تلقائياً
         setInterval(async () => {
             if (leavingRoom) return;
-            const now = Date.now();
+            const now = roomNow();
+            const serverNow = serverRoomNow();
             // G8: نسخة قديمة على الجهاز = شاشة لعبة من غير أي قسم ظاهر
             try {
                 const gs = document.getElementById('screen-game');
@@ -5579,8 +5658,8 @@
                 hideTakeoverBanner();
                 const newHostName = ((gameState.players || []).find(p => p.id === gameState.hostId) || {}).name;
                 hostTransitionToast(newHostName
-                    ? `القيادة بقت مع ${newHostName} بعد ما وقف نبض غرفتك. أنت لسه لاعب عادي، كمّل معاهم عادي.`
-                    : 'القيادة اتنقلت لجهاز تاني بعد ما وقف نبض غرفتك، خليك مكمّل معاهم عادي.', 'warning');
+                    ? `غرفتك وقفت شوية، فـ${newHostName} خد القيادة. إنت لسه لاعب، كمّل عادي.`
+                    : 'غرفتك وقفت شوية، فجهاز تاني مسك القيادة. كمّل عادي.', 'warning');
                 renderGameUI();
                 return;
             }
@@ -5606,7 +5685,7 @@
                     if (!waiting || !quiet) signalStuckShown = false;
                     // G2: الغرفة ساكتة والمنشئ مش بيبعت نبض — نقولها قبل ما الزرار يظهر
                     const beatNow = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
-                    const quietHost = beatNow > 0 && (Date.now() - beatNow) > 15000;
+                    const quietHost = beatNow > 0 && (serverNow - beatNow) > 15000;
                     if (quietHost && !hostQuietShown) {
                         hostQuietShown = true;
                         showToast('المنشئ مش متصل من ١٥ ثانية. بنستنى شوية، وبعدها زرار «خد القيادة» هيظهر عشان تكمّل بنفسك.', 'warning');
@@ -5619,7 +5698,7 @@
                 const me = (gameState.players || []).find(p => p.id === myDevicePlayerId);
                 if (!me) { staleStreak = 0; hostGoneSince = 0; hideTakeoverBanner(); return; }
                 const beat = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
-                const beatAge = beat > 0 ? (now - beat) : Infinity;
+                const beatAge = beat > 0 ? (serverNow - beat) : Infinity;
                 const hostPresent = (gameState.players || []).some(p => p.id === gameState.hostId);
                 if (hostPresent) hostGoneSince = 0;
                 else if (!hostGoneSince) hostGoneSince = now;
@@ -5635,12 +5714,12 @@
                 // منشئ سلّم القيادة قبل كده ما يرجعهاش لنفسه لوحده، لو عايزها يضغط الزرار
                 if (yieldedHost) { staleStreak = 0; return; }
                 const firstPresent = (gameState.players || [])
-                    .filter(p => p.id !== gameState.hostId && !p.away && (p.missed || 0) < 2)[0];
+                    .filter(p => p.id !== gameState.hostId && !p.away)[0];
                 if (!firstPresent || firstPresent.id !== myDevicePlayerId) { staleStreak = 0; return; }
                 // لازم الحالة تفضل ثانيتين ورا بعض قبل ما نطالب بالقيادة
                 staleStreak++;
                 if (staleStreak < 2) return;
-                await becomeHost(hostPresent ? 'stale' : 'gone', now);
+                await becomeHost(hostPresent ? 'stale' : 'gone', serverNow);
                 return;
             }
 
@@ -5649,35 +5728,16 @@
 
             // نبض المنشئ كل ١٠ ثواني، و٦٠ ثانية غياب بتنقل المنشئية لأول لاعب حاضر
             if (gameState.mode === 'online' && gameState.roomCode) {
-                if (!gameState.hostBeatAt || now - gameState.hostBeatAt > 10000) {
-                    gameState.hostBeatAt = now;
+                if (!gameState.hostBeatAt || Math.abs(serverNow - gameState.hostBeatAt) > 10000) {
+                    gameState.hostBeatAt = serverNow;
                     persistState(true);
                 }
             }
 
-            // الكاتب خرج أو غاب؟ نختار غيره، ولو مفيش حد نرجّع صاحب الدور للاختيار
-            if (gameState.phase === 'team_author' && gameState.mode === 'online') {
-                const authorOk = (gameState.players || []).some(p => p.id === gameState.teamAuthorId && !p.away);
-                if (!authorOk) {
-                    const candidates = (gameState.players || []).filter(p => p.id !== gameState.currentPlayerId && !p.away);
-                    if (candidates.length) {
-                        const pick = candidates[Math.floor(Math.random() * candidates.length)];
-                        gameState.teamAuthorId = pick.id;
-                        gameState.teamAuthorName = pick.name;
-                        await persistState(true);
-                        renderGameUI();
-                        showToast(`الكاتب خرج، ${pick.name} هيكتب بدله`, 'info');
-                    } else {
-                        gameState.phase = 'choice';
-                        gameState.choiceDeadline = Date.now() + 30000;
-                        gameState.teamAuthorId = null;
-                        gameState.teamAuthorName = null;
-                        await persistState(true);
-                        renderGameUI();
-                        showToast('مفيش حد فاضي يكتب البطاقة، اختار سؤال أو تحدي', 'info');
-                    }
-                    return;
-                }
+            if (gameState.phase === 'team_author') {
+                if (updateTeamAuthorState(now)) { await persistState(true); renderGameUI(); }
+                renderTeamAuthorUI();
+                return;
             }
 
             // صاحب الدور خرج من الغرفة؟ الدور ينتقل للي بعده من غير أي خصم
@@ -5704,7 +5764,7 @@
                 if (added >= 5) {
                     gameState.exhausted = null;
                     gameState.phase = 'choice';
-                    gameState.choiceDeadline = Date.now() + 30000;
+                    gameState.choiceDeadline = roomNow() + 30000;
                     await persistState(true);
                     renderGameUI();
                     showToast('تمت إضافة ٥ بطاقات، نكمّل اللعب!', 'success');
@@ -5745,7 +5805,7 @@
             stopCardTimer();
             if (!gameState.cardDuration) gameState.cardDuration = cardTimeMs(gameState.currentCard);
             if (!gameState.cardDeadline) {
-                gameState.cardDeadline = Date.now() + gameState.cardDuration;
+                gameState.cardDeadline = roomNow() + gameState.cardDuration;
             }
             updateTimerVisuals();
             activeTimerInterval = setInterval(() => {
@@ -5761,14 +5821,14 @@
         }
 
         function updateTimerVisuals() {
-            if (gameState.phase !== 'card' || gameState.answerRevealed || !gameState.cardDeadline) {
+            if (gameState.phase !== 'card' || gameState.answerRevealed || gameState.pendingVerdict || !gameState.cardDeadline) {
                 stopCardTimer();
                 return;
             }
 
             const graceUntil = gameState.graceUntil && gameState.graceUntil > gameState.cardDeadline ? gameState.graceUntil : 0;
             const endAt = graceUntil || gameState.cardDeadline;
-            const remainingMs = Math.max(0, endAt - (Date.now() - clockSkew));
+            const remainingMs = Math.max(0, endAt - roomNow());
             const remainingSec = Math.ceil(remainingMs / 1000);
             const pct = Math.max(0, Math.min(100, (remainingMs / currentCardDuration()) * 100));
 
@@ -5778,19 +5838,19 @@
             if (textEl && barEl) {
                 barEl.style.width = `${pct}%`;
                 if (graceUntil) {
-                    textEl.innerText = `${remainingSec} ثانية إضافية`;
+                    textEl.innerText = durationText(remainingSec) + (remainingSec >= 3 && remainingSec <= 10 ? ' زيادة' : ' كمان');
                     textEl.className = 'text-base font-black text-rose-300 animate-pulse';
                     barEl.className = 'h-full rounded-full bg-rose-600 transition-all duration-300';
                 } else if (remainingSec <= 15) {
-                    textEl.innerText = `${remainingSec} ثانية`;
+                    textEl.innerText = durationText(remainingSec);
                     textEl.className = 'text-base font-black text-rose-400 animate-pulse';
                     barEl.className = 'h-full rounded-full bg-rose-500 transition-all duration-300';
                 } else if (remainingSec <= 30) {
-                    textEl.innerText = `${remainingSec} ثانية`;
+                    textEl.innerText = durationText(remainingSec);
                     textEl.className = 'text-base font-black text-amber-400';
                     barEl.className = 'h-full rounded-full bg-amber-500 transition-all duration-300';
                 } else {
-                    textEl.innerText = `${remainingSec} ثانية`;
+                    textEl.innerText = durationText(remainingSec);
                     textEl.className = 'text-base font-black text-emerald-400';
                     barEl.className = 'h-full rounded-full bg-emerald-500 transition-all duration-300';
                 }
@@ -5798,8 +5858,8 @@
 
             if (remainingMs <= 0) {
                 // مهلة ٣ ثواني لو صاحب الدور بيكتب فعلاً وقت الصفر
-                if (!graceUntil && isMyTurn() && !gameState.answerRevealed && Date.now() < typingUntil) {
-                    gameState.graceUntil = (gameState.cardDeadline || Date.now()) + GRACE_MS;
+                if (!graceUntil && isHost() && isMyTurn() && !gameState.answerRevealed && Date.now() < typingUntil) {
+                    gameState.graceUntil = (gameState.cardDeadline || roomNow()) + GRACE_MS;
                     persistState(true);
                     return;
                 }
@@ -5812,14 +5872,14 @@
 
         async function handleCardTimeExpired() {
             if (!isHost() || gameState.answerRevealed) return;
-            if (gameState.graceUntil && (Date.now() - clockSkew) < gameState.graceUntil) return;
+            if (gameState.graceUntil && roomNow() < gameState.graceUntil) return;
             const totalSec = Math.round(currentCardDuration() / 1000);
             const cfg = getLevelPointsConfig(gameState.level);
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             stopCardTimer();
 
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingVerdict = null;
             gameState.verdictDeadline = null;
             gameState.pendingChoice = null;
@@ -5832,10 +5892,10 @@
             playLoseSound();
 
             const correct = answerFor(gameState.currentCard);
-            gameState.submittedResponse = `(انتهى الوقت - ${totalSec} ثانية)`;
+            gameState.submittedResponse = `(الوقت خلص - ${durationText(totalSec)})`;
             gameState.autoResultData = {
                 success: false,
-                title: `⏰ انتهى الوقت (${totalSec} ثانية)! (${losePenaltyText(cfg)})`,
+                title: `⏰ الوقت خلص (${durationText(totalSec)})! (${losePenaltyText(cfg)})`,
                 sub: correct ? `الإجابة الصحيحة كانت: ${correct}` : 'لم يتم إرسال الإجابة في الوقت المحدد.'
             };
 
@@ -5849,10 +5909,10 @@
         window.showScreen = (screenName, pushHistory = true) => {
             const previous = getActiveScreen();
             if (previous === 'game' && screenName !== 'game' && gameState.phase === 'card' && !gameState.answerRevealed) {
-                gameState.cardPausedAt = Date.now();
+                gameState.cardPausedAt = roomNow();
             }
             if (screenName === 'game' && gameState.cardPausedAt && gameState.phase === 'card') {
-                const paused = Date.now() - gameState.cardPausedAt;
+                const paused = roomNow() - gameState.cardPausedAt;
                 if (gameState.cardDeadline) gameState.cardDeadline += paused;
                 gameState.cardPausedAt = null;
             }
@@ -6035,7 +6095,7 @@
                 '<i class="fas fa-flag-checkered text-rose-300"></i> إنهاء الجلسة',
                 inRoom
                     ? '<p class="mb-2">هتوقف اللعب وتظهر النتائج النهائية للكل. النقاط بتتسجل زي ما هي.</p>'
-                        + '<p class="text-xs text-slate-400">لو عايز تكملوا بعدين، المنشئ يقدر يبدأ جلسة جديدة من نفس الغرفة.</p>'
+                        + '<p class="text-xs text-slate-400">لو حبيتوا تكملوا بعدين، المنشئ يقدر يبدأ جلسة جديدة في نفس الغرفة.</p>'
                     : '<p class="mb-2">هتوقف اللعب وتظهر النتائج النهائية. النقاط بتتسجل زي ما هي.</p>'
                         + '<p class="text-xs text-slate-400">من نفس الشاشة تقدر تبدأ جولة جديدة بعد كده.</p>',
                 `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">إلغاء</button>
@@ -6048,7 +6108,7 @@
             if (!isHost()) return;
             stopCardTimer();
             gameState.phase = 'finished';
-            gameState.sessionEndedAt = Date.now();
+            gameState.sessionEndedAt = roomNow();
             gameState.currentCard = null;
             gameState.cardDeadline = null;
             gameState.choiceDeadline = null;
@@ -6114,9 +6174,9 @@
             markHostRestart();
             gameState.teamAuthorId = null;
             gameState.teamAuthorName = null;
-            gameState.aimedSession = Date.now();
-            gameState.sessionStartedAt = Date.now();
-            gameState.hostBeatAt = Date.now();
+            gameState.aimedSession = roomNow();
+            gameState.sessionStartedAt = roomNow();
+            gameState.hostBeatAt = serverRoomNow();
             gameState.oldRoomNotice = '';
             await persistState(true);
             showScreen('lobby');
@@ -6143,7 +6203,7 @@
                 const changes = { memberUids: room.memberUids.filter(member => member !== uid),
                     seatUids: Object.fromEntries(Object.entries(room.seatUids || {}).filter(([, member]) => member !== uid)) };
                 if (mine) {
-                    const now = Date.now();
+                    const now = roomNow();
                     const next = remaining.find(p => !p.away) || remaining[0];
                     changes.players = remaining;
                     changes.leftIds = [...new Set([...(Array.isArray(room.leftIds) ? room.leftIds : []), mine.id])].slice(-12);
@@ -6153,7 +6213,7 @@
                         changes.hostId = next ? next.id : null;
                         changes.hostUid = next?.uid || null;
                         changes.hostEpoch = safeNum(room.hostEpoch, 0, 999999, 0) + 1;
-                        changes.hostBeatAt = now;
+                        changes.hostBeatAt = serverRoomNow();
                     }
                     if (!next || room.currentPlayerId === mine.id) {
                         changes.currentPlayerId = next ? next.id : null;
@@ -6229,7 +6289,7 @@
                 try { persistState(true); } catch (e) { }
                 listenToOnlineRoom(gameState.roomCode);
             }
-            if (gameState.phase === 'card' && gameState.cardDeadline && Date.now() > gameState.cardDeadline) {
+            if (gameState.phase === 'card' && gameState.cardDeadline && roomNow() > gameState.cardDeadline) {
                 showToast('رجعت بعد غياب، والجولة دي اتقفلت. بنكمّل من اللي بعدها.', 'info');
             } else {
                 showToast('رجعت للصفحة، بحدّث الغرفة…', 'info');
@@ -6293,7 +6353,7 @@
             if (close) {
                 const container = document.getElementById('toast-container');
                 if (container) container.innerHTML = '';
-                window.showToast('القيادة اتغيّرت بين الأجهزة أكتر من مرة، خليك مكمّل اللعب عادي.', 'info');
+                window.showToast('القيادة بتتنقل بين الأجهزة، كمّل عادي.', 'info');
                 return;
             }
             window.showToast(message, type);
@@ -6305,7 +6365,7 @@
         let hostTakeoverBusy = false;
         async function becomeHost(reason, at) {
             if (hostTakeoverBusy || !runTransaction || !db || !myUid()) return false;
-            const now = at || Date.now();
+            const now = at || serverRoomNow();
             const code = gameState.roomCode;
             const previousHost = gameState.hostId;
             const epoch = safeNum(gameState.hostEpoch, 0, 1000000, 0);
@@ -6341,7 +6401,7 @@
             try {
                 if (isHost()) return false;
                 if (gameState.mode !== 'online' || !gameState.roomCode) return false;
-                if (hostClaim && Date.now() - hostClaim.at < 8000) return false;
+                if (hostClaim && serverRoomNow() - hostClaim.at < 8000) return false;
                 becomeHost('manual');
                 return true;
             } catch (e) { return false; }
@@ -6510,7 +6570,7 @@
                 if (btn) btn.disabled = false;
             }
             if (!chosen) {
-                showToast('تعذّر توليد كود متاح الآن. جرّب مرة أخرى أو اكتب كوداً بنفسك.', 'error');
+                showToast('ماقدرناش نجهّز كود. جرّب تاني أو اكتب كود بنفسك.', 'error');
                 return;
             }
             if (field) {
@@ -6552,7 +6612,7 @@
 
         function showCreateRoomError(message) {
             if (firebaseError && /غرف|Firebase|اتصال/.test(String(firebaseError))) {
-                message = 'تعذّر تجهيز الغرف على الجهاز ده. جرّب تقفل الصفحة وتفتحها. لو بتتكرر، اتأكد إن الشبكة مش بتحجب الاتصال.';
+                message = 'ماقدرناش نجهّز الغرف على الجهاز ده. جرّب تقفل الصفحة وتفتحها. لو بتتكرر، اتأكد إن الشبكة مش بتحجب الاتصال.';
             }
             const box = document.getElementById('create-room-error');
             if (!box) { showToast(message, 'error'); return; }
@@ -6586,12 +6646,12 @@
             createRoomBusy = true;
             try {
                 if (firebaseConfigured() && !isFirebaseReady) {
-                    showToast('جاري الاتصال بخدمة الغرف...', 'info');
+                    showToast('بنتصل بخدمة الغرف...', 'info');
                     await ensureFirebase(8000);
                 }
                 // لو الخدمة متظبطة بس مش واصلة، الغرفة مااتعملتش. ماينفعش نقول للمستخدم إنها اتعملت.
                 if (firebaseConfigured() && !isFirebaseReady) {
-                    showCreateRoomError('تعذّر الاتصال بخدمة الغرف، فالغرفة مااتعملتش. اتأكد من الإنترنت وجرّب تاني، أو العب «لعب سريع على جهاز واحد» لحد ما الاتصال يرجع.');
+                    showCreateRoomError('مش قادرين نوصل لخدمة الغرف، فالغرفة مااتعملتش. اتأكد من الإنترنت وجرّب تاني، أو العب «لعب سريع على جهاز واحد» لحد ما الاتصال يرجع.');
                     return false;
                 }
                 if (roomLooksActive(readLocalRoom(rawCode))) {
@@ -6651,11 +6711,11 @@
                         const codeField = document.getElementById('create-room-code');
                         if (codeField) { codeField.focus(); codeField.select(); }
                         if (created.reason === 'permission-denied') {
-                            showCreateRoomError(`الكود "${rawCode}" مستخدم بالفعل في غرفة قائمة. اختار كود تاني أو اضغط «كود عشوائي»، ولو دي غرفتك القديمة ادخلها من «الانضمام أو استكمال لعبة أونلاين».`);
+                            showCreateRoomError(`الكود "${rawCode}" مستخدم بالفعل في غرفة قائمة. اختار كود تاني أو اضغط «كود عشوائي»، ولو دي غرفتك القديمة ادخلها من «ادخل أو كمّل لعبة أونلاين».`);
                         } else if (created.reason === 'noauth') {
-                            showCreateRoomError('تعذّر تجهيز الاتصال بخدمة الغرف، فالغرفة مااتعملتش. جرّب تاني بعد لحظات.');
+                            showCreateRoomError('مش قادرين نوصل لخدمة الغرف، فالغرفة مااتعملتش. جرّب تاني بعد شوية.');
                         } else {
-                            showCreateRoomError('تعذّر الاتصال بخدمة الغرف، فالغرفة مااتعملتش. اتأكد من الإنترنت وجرّب تاني.');
+                            showCreateRoomError('مش قادرين نوصل لخدمة الغرف، فالغرفة مااتعملتش. اتأكد من الإنترنت وجرّب تاني.');
                         }
                         return false;
                     }
@@ -6673,7 +6733,7 @@
 
                 setupOnlineLobbyUI(rawCode);
                 showScreen('lobby');
-                showToast(`تم إنشاء الغرفة "${rawCode}"! اختر اللعب الفردي أو انتظر انضمام فريقك.`, 'success');
+                showToast(`تم إنشاء الغرفة "${rawCode}"! اختار اللعب الفردي أو انتظر انضمام فريقك.`, 'success');
 
                 persistState(true);
                 try {
@@ -6694,7 +6754,7 @@
                         showNetBanner('مش قادر أوصل لخدمة الغرف (النت). اللعب على جهاز واحد شغال عادي.', 'جرّب الاتصال تاني', () => reconnectSession());
                         netBannerState = 'init';
                     } else {
-                        showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فالغرفة تعمل على هذا الجهاز فقط.', 'warning');
+                        showToast('النسخة دي بتشتغل على جهاز واحد بس.', 'warning');
                     }
                 }
                 return true;
@@ -6730,7 +6790,7 @@
         // والنقاط تتصفّر، والبطاقات اللي اتلعبت تفضل متلعبة (usedCardIds زي ما هي).
         // بترجع وقت الريسِت عشان الجهاز اللي دخل يتأكد إنه وصل للكل.
         function applyJoinRestart(newcomerName) {
-            const now = Date.now();
+            const now = roomNow();
             const prevAt = safeNum(gameState.sessionResetAt, 0, 4102444800000, 0);
             let names = newcomerName;
             if (gameState.sessionResetKind !== 'host' && gameState.sessionResetBy && prevAt && (now - prevAt) < 6000 && !gameState.sessionResetBy.includes(newcomerName)) {
@@ -6790,10 +6850,10 @@
             } else {
                 gameState.phase = 'choice';
                 gameState.currentPlayerId = (gameState.players[0] || {}).id || null;
-                gameState.choiceDeadline = Date.now() + 30000;
+                gameState.choiceDeadline = roomNow() + 30000;
             }
             gameState.sessionStartedAt = now;
-            gameState.hostBeatAt = now;
+            gameState.hostBeatAt = serverRoomNow();
             gameState.sessionResetAt = Math.max(now, prevAt + 1);
             gameState.sessionResetBy = names;
             gameState.sessionResetKind = 'join';
@@ -6803,7 +6863,7 @@
 
         function markHostRestart() {
             gameState.sessionResetAt = gameState.mode === 'online' && gameState.roomCode
-                ? Math.max(Date.now(), (gameState.sessionResetAt || 0) + 1) : 0;
+                ? Math.max(roomNow(), (gameState.sessionResetAt || 0) + 1) : 0;
             gameState.sessionResetBy = '';
             gameState.sessionResetKind = 'host';
             gameState.myIntents = {};
@@ -6821,7 +6881,7 @@
             const code = document.getElementById('join-room-code').value.trim().toUpperCase().replace(/[^A-Z0-9\u0600-\u06FF]/g, '');
 
             if (!name) {
-                showToast('يرجى كتابة اسمك أولاً!', 'error');
+                showToast('اكتب اسمك الأول.', 'error');
                 return;
             }
             if (code.length < 6) {
@@ -6834,7 +6894,7 @@
             let existingRoom = null;
 
             if (firebaseConfigured() && !isFirebaseReady) {
-                showToast('جاري الاتصال بخدمة الغرف...', 'info');
+                showToast('بنتصل بخدمة الغرف...', 'info');
                 await ensureFirebase(8000);
             }
 
@@ -6850,7 +6910,10 @@
                 if (joined.ok) {
                     try {
                         const snap = await getDoc(roomDocRef(code));
-                        if (snap.exists()) existingRoom = snap.data();
+                        if (snap.exists()) {
+                            existingRoom = snap.data();
+                            if (!snap.metadata?.fromCache && !snap.metadata?.hasPendingWrites) sampleRoomClock(existingRoom, code);
+                        }
                     } catch (e) { /* Ignore */ }
                 } else if (joined.reason === 'unavailable' || joined.reason === 'network' || joined.reason === 'timeout') {
                     showJoinRoomError('مش قادر أوصل لخدمة الغرف دلوقتي. الكود غالباً سليم، بس النت عندك ضعيف. جرّب تاني.', true);
@@ -6977,7 +7040,7 @@
                 playerObj.missed = 0;
                 playerObj.away = false;
                 playerObj.awayAt = 0;
-                showToast(`مرحباً بعودتك يا ${playerObj.name}! تم استرجاع دورك ونقاطك (${playerObj.score}).`, 'success');
+                showToast(`أهلاً بيك يا ${playerObj.name}، رجعت لمكانك ونقاطك: ${arNumber(playerObj.score)}.`, 'success');
             } else {
                 const nameTaken = gameState.players.some(p => normalizeArabic(p.name) === normalizeArabic(name));
                 if (nameTaken) {
@@ -7007,9 +7070,9 @@
                 if (!gameState.hostId && gameState.players.length === 1) {
                     gameState.hostId = newId;
                     gameState.hostEpoch = safeNum(gameState.hostEpoch, 0, 999999, 0) + 1;
-                    gameState.hostBeatAt = Date.now();
+                    gameState.hostBeatAt = serverRoomNow();
                 }
-                showToast(`تم انضمامك إلى الغرفة "${code}" بنجاح!`, 'success');
+                showToast(`دخلت الغرفة "${code}".`, 'success');
             }
 
             myDevicePlayerName = name;
@@ -7027,7 +7090,7 @@
 
             // المقعد الجديد بيتقبل من المنشئ: الجهاز الداخل بيكتب إشارة «عايز أدخل» بس،
             // والمنشئ هو اللي بيضيف المقعد للغرفة (والريستارت لو اللعبة شغالة بيعمله هو كمان).
-            pendingJoinRequest = isHost() ? null : { at: Date.now(), name, token: myTok, resume: !isNewSeat };
+            pendingJoinRequest = isHost() ? null : { at: roomNow(), name, token: myTok, resume: !isNewSeat };
 
             setupOnlineLobbyUI(code);
             if (gameState.phase && gameState.phase !== 'lobby') {
@@ -7071,7 +7134,7 @@
             if (configWarn) {
                 if (!isFirebaseReady) {
                     configWarn.classList.remove('hidden');
-                    configWarn.innerHTML = '<strong class="block mb-1">اللعب بين الأجهزة غير مفعّل في هذه النسخة.</strong>'
+                    configWarn.innerHTML = '<strong class="block mb-1">النسخة دي بتشتغل على جهاز واحد بس.</strong>'
                         + 'الغرفة تعمل الآن على هذا المتصفح فقط، واللاعبون على أجهزة أخرى لن يظهروا.';
                 } else {
                     configWarn.classList.add('hidden');
@@ -7105,7 +7168,7 @@
 
             if (!isHost()) {
                 startBtn.disabled = true;
-                startBtn.innerHTML = '<span>بانتظار قيام منشئ الغرفة ببدء اللعبة...</span> <i class="fas fa-hourglass-half fa-spin"></i>';
+                startBtn.innerHTML = '<span>مستنيين منشئ الغرفة يبدأ اللعبة...</span> <i class="fas fa-hourglass-half fa-spin"></i>';
                 settingsSelect.disabled = true;
             } else if (needsMorePlayers) {
                 startBtn.disabled = true;
@@ -7135,7 +7198,7 @@
         function getInviteMessage() {
             const inviteUrl = buildWorkingInviteUrl(gameState.roomCode);
             const scopeLine = questionFilterIsActive() ? `\n🎯 أسئلة الغرفة: ${selectedQuestionSections().join(' + ')}` : '';
-            return `🔥 تعالوا نلعب "تحدي الشلة" أونلاين (+${BANK_TOTAL || ''} سؤال وتحدي • ٣٥ ثانية للسؤال و٩٠ للتحدي)!\n\n🔑 كود الغرفة: ${gameState.roomCode}\n🔗 اضغط على الرابط للانضمام مباشرة من جهازك:\n${inviteUrl}${scopeLine}`;
+            return `🔥 تعالوا نلعب "تحدي الشلة" أونلاين (${arNumber(BANK_TOTAL || '')} سؤال وتحدي • ٣٥ ثانية للسؤال و٩٠ للتحدي)!\n\n🔑 كود الغرفة: ${gameState.roomCode}\n🔗 اضغط على الرابط للانضمام مباشرة من جهازك:\n${inviteUrl}${scopeLine}`;
         }
 
         window.copyRoomCodeOnly = () => {
@@ -7149,7 +7212,7 @@
         function copyTextToClipboard(text, successMsg) {
             const manual = () => openModal(
                 '<i class="fas fa-copy text-indigo-400"></i> انسخ يدوياً',
-                `<p class="mb-2 text-xs text-slate-400">تعذّر النسخ التلقائي على هذا المتصفح. حدّد النص وانسخه:</p>
+                `<p class="mb-2 text-xs text-slate-400">المتصفح ماعرفش ينسخ النص. حدده وانسخه بإيدك:</p>
                  <textarea readonly dir="ltr" class="w-full h-24 p-3 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs" onclick="this.select()">${esc(text)}</textarea>`,
                 '<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">تم</button>'
             );
@@ -7222,7 +7285,7 @@
             document.getElementById('waiting-team-banner').classList.add('hidden');
             document.getElementById('local-only-setup-controls').classList.remove('hidden');
             document.getElementById('lobby-players-title').innerText = 'اللاعبون المشاركون على هذا الجهاز';
-            document.getElementById('lobby-players-subtitle').innerText = 'يمكنك البدء منفرداً (1 لاعب) أو إضافة أصدقائك';
+            document.getElementById('lobby-players-subtitle').innerText = 'ابدأ لوحدك أو ضيف أصحابك.';
 
             const startBtn = document.getElementById('btn-start-game');
             startBtn.disabled = false;
@@ -7251,11 +7314,11 @@
             const name = input.value.trim();
             if (!name) return;
             if (gameState.players.length >= 12) {
-                showToast('الحد الأقصى هو 12 لاعباً!', 'warning');
+                showToast('الغرفة كاملة (١٢ لاعب كحد أقصى).', 'warning');
                 return;
             }
             if (gameState.players.some(p => normalizeArabic(p.name) === normalizeArabic(name))) {
-                showToast('هذا الاسم مستخدم في الغرفة. اختر اسماً آخر، فالأسماء هي ما تميّز اللاعبين.', 'error');
+                showToast('الاسم ده مستخدم في الغرفة. اختار اسم تاني.', 'error');
                 input.focus();
                 return;
             }
@@ -7275,7 +7338,7 @@
             }
             renderLobbyPlayers();
             await persistState(true);
-            showToast(`تم تجهيز ${count} لاعب! اضغط على أي اسم لتعديله.`, 'info');
+            showToast(`اتجهّز ${playersText(count)}. دوس على أي اسم عشان تعدّله.`, 'info');
         };
 
         window.editPlayerName = async (playerId) => {
@@ -7295,7 +7358,7 @@
             const newName = document.getElementById('edit-player-name-field')?.value.trim();
             if (!newName) return;
             if (gameState.players.some(p => p.id !== playerId && normalizeArabic(p.name) === normalizeArabic(newName))) {
-                showToast('هذا الاسم مستخدم في الغرفة. اختر اسماً آخر، فالأسماء هي ما تميّز اللاعبين.', 'error');
+                showToast('الاسم ده مستخدم في الغرفة. اختار اسم تاني.', 'error');
                 return;
             }
             const player = gameState.players.find(p => p.id === playerId);
@@ -7347,7 +7410,7 @@
 
         function renderLobbyPlayers() {
             const list = document.getElementById('lobby-players-list');
-            document.getElementById('players-count-badge').innerText = gameState.players.length;
+            document.getElementById('players-count-badge').innerText = arNumber(gameState.players.length);
             list.innerHTML = '';
 
             gameState.players.forEach((p, idx) => {
@@ -7362,7 +7425,7 @@
                 div.innerHTML = `
                     <div class="flex items-center gap-2.5 ${canEdit ? 'cursor-pointer' : ''}" ${canEdit ? `data-game-action="edit-name" data-game-id="${esc(p.id)}"` : ''}>
                         <span class="w-8 h-8 rounded-xl flex items-center justify-center text-white font-black text-xs shadow shrink-0" style="background:${color}">
-                            ${idx + 1}
+                            ${arNumber(idx + 1)}
                         </span>
                         <div>
                             <span class="font-extrabold text-sm text-white block">${esc(p.name)} ${isMe && gameState.mode === 'online' ? '<span class="text-[10px] text-indigo-400">(أنت)</span>' : ''}</span>
@@ -7417,7 +7480,7 @@
                 gameState.wheelSpunForStart = false;
                 gameState.phase = 'wheel';
             }
-            gameState.choiceDeadline = gameState.phase === 'choice' ? Date.now() + 30000 : null;
+            gameState.choiceDeadline = gameState.phase === 'choice' ? roomNow() + 30000 : null;
 
             await persistState(true);
             showScreen('game');
@@ -7429,7 +7492,7 @@
         }
 
         function losePenaltyText(cfg) {
-            return cfg && cfg.lose > 0 ? `-${cfg.lose} نقاط` : 'بدون خصم';
+            return cfg && cfg.lose > 0 ? `-${pointsText(cfg.lose)}` : 'بدون خصم';
         }
 
         function renderMiniScoreboard() {
@@ -7443,9 +7506,9 @@
                     isTurn ? 'bg-indigo-600/40 border-amber-400 text-white scale-105 shadow' : 'bg-slate-900/80 border-slate-800 text-slate-300'
                 }`;
                 chip.innerHTML = `
-                    <span class="w-4 h-4 rounded-full bg-slate-800 text-[10px] flex items-center justify-center text-slate-400">${idx + 1}</span>
-                    <span>${esc(p.name)}${p.away ? ' <span class="text-[10px] text-slate-400">(غايب)</span>' : ''}:</span>
-                    <span class="font-black text-amber-400">${safeNum(p.score, -100000, 100000, 0)}</span>
+                    <span class="w-4 h-4 rounded-full bg-slate-800 text-[10px] flex items-center justify-center text-slate-400">${arNumber(idx + 1)}</span>
+                    <span>${esc(p.name)}${p.away ? ' <span class="text-[10px] text-slate-400">(غايب)</span>' : ''}${(!p.away && (p.missed || 0) >= 2) ? ' <span class="text-[10px] text-amber-300">(متأخر)</span>' : ''}:</span>
+                    <span class="font-black text-amber-400">${arNumber(safeNum(p.score, -100000, 100000, 0))}</span>
                 `;
                 miniSb.appendChild(chip);
             });
@@ -7466,16 +7529,16 @@
             lvlBadge.innerText = cfg.label;
             lvlBadge.className = `px-3 py-1 rounded-xl text-xs font-black border ${cfg.cls}`;
             document.getElementById('points-multiplier-badge').innerHTML = cfg.lose > 0
-                ? `<i class="fas fa-star ml-0.5"></i> +${cfg.win} / -${cfg.lose}`
-                : `<i class="fas fa-star ml-0.5"></i> +${cfg.win} لكل إجابة صح`;
+                ? `<i class="fas fa-star ml-0.5"></i> +${arNumber(cfg.win)} / -${arNumber(cfg.lose)}`
+                : `<i class="fas fa-star ml-0.5"></i> +${arNumber(cfg.win)} لكل إجابة صح`;
 
-            document.querySelectorAll('.auto-win-pts').forEach(el => el.innerText = cfg.win);
-            document.querySelectorAll('.auto-lose-pts').forEach(el => el.innerText = cfg.lose);
+            document.querySelectorAll('.auto-win-pts').forEach(el => el.innerText = arNumber(cfg.win));
+            document.querySelectorAll('.auto-lose-pts').forEach(el => el.innerText = arNumber(cfg.lose));
+            const skipLabel = document.getElementById('skip-answer-label');
+            if (skipLabel) skipLabel.textContent = cfg.lose ? `انسحاب (خصم ${pointsText(cfg.lose)})` : 'انسحاب (بدون خصم)';
 
-            document.getElementById('round-counter').innerText = (gameState.totalRoundsPlayed || 0) + 1;
+            document.getElementById('round-counter').innerText = arNumber((gameState.totalRoundsPlayed || 0) + 1);
             document.getElementById('round-total').innerText = '∞';
-            const pct = Math.max(4, Math.min(100, Math.round((gameState.roundInLevel / gameState.roundsPerLevel) * 100)));
-            document.getElementById('level-progress-bar').style.width = `${pct}%`;
 
             renderMiniScoreboard();
 
@@ -7524,9 +7587,9 @@
                 const mainBtn = document.getElementById('btn-spin-main');
                 mainBtn.disabled = !canSpin;
                 if (canSpin) {
-                    mainBtn.innerHTML = '<i class="fas fa-sync-alt ml-1.5"></i> تدوير العجلة الآن!';
+                    mainBtn.innerHTML = '<i class="fas fa-sync-alt ml-1.5"></i> لُف العجلة';
                 } else if (!winner) {
-                    mainBtn.innerText = 'بانتظار قيام منشئ الغرفة بتدوير عجلة البداية...';
+                    mainBtn.innerText = 'مستنيين منشئ الغرفة يلف العجلة...';
                 } else {
                     mainBtn.innerText = 'بندخل على دور ' + winner.name + '...';
                 }
@@ -7673,7 +7736,7 @@
                 } else {
                     const maxName = num > 6 ? 8 : 11;
                     const displayName = player.name.length > maxName ? player.name.slice(0, maxName - 1) + '..' : player.name;
-                    ctx.fillText(`${i + 1}. ${displayName}`, radius - 22, 6);
+                    ctx.fillText(`${arNumber(i + 1)}. ${displayName}`, radius - 22, 6);
                 }
                 ctx.restore();
             });
@@ -7684,8 +7747,8 @@
             const type = types[Math.floor(Math.random() * types.length)];
             const absent = (gameState.players || []).find(p => p.id === gameState.currentPlayerId);
             showToast(absent
-                ? `${absent.name} مش متصل من ٣٠ ثانية. بنعدّيه ونكمّل.`
-                : 'لم يختر صاحب الدور بطاقة، فاختارت اللعبة بدلاً منه.', 'warning');
+                ? `${absent.name} مش متصل من ٣٠ ثانية. بنكمّل.`
+                : 'صاحب الدور ما اختارش في الوقت، فاللعبة اختارت بداله.', 'warning');
             drawCardForTurn(type, false);
         }
 
@@ -7749,7 +7812,7 @@
                     if (gameState.phase !== 'wheel') return;
                     if (safeNum(gameState.sessionResetAt, 0, 4102444800000, 0) !== spinResetAt) return;
                     gameState.phase = 'choice';
-                    gameState.choiceDeadline = Date.now() + 30000;
+                    gameState.choiceDeadline = roomNow() + 30000;
                     await persistState(true);
                     renderGameUI();
                 }, WHEEL_RESULT_HOLD_MS);
@@ -7803,7 +7866,7 @@
             }
             gameState.phase = 'card';
             gameState.cardDuration = cardTimeMs(gameState.currentCard);
-            gameState.cardDeadline = Date.now() + gameState.cardDuration;
+            gameState.cardDeadline = roomNow() + gameState.cardDuration;
             gameState.graceUntil = null;
             gameState.extraTimeNotice = null;
             gameState.requestExtraTime = null;
@@ -7842,10 +7905,10 @@
                 await persistState(true);
                 renderGameUI();
             } else {
-                gameState.requestCard = { type, byId: myDevicePlayerId, at: Date.now() };
+                gameState.requestCard = { type, byId: myDevicePlayerId, at: roomNow() };
                 setIntent('card', { type, skip: false, at: gameState.requestCard.at });
                 await persistState(true);
-                showToast('تم اختيار نوع البطاقة، جاري سحبها...', 'info');
+                showToast('اختيارك اتبعت، بنسحب البطاقة…', 'info');
                 renderGameUI();
             }
         });
@@ -7853,21 +7916,59 @@
         // Option 3: Team Custom Question / Challenge via Mini-Wheel
         let teamAuthorMode = 'question';
 
+        const TEAM_AUTHOR_MS = 90000;
+        function assignTeamAuthor(player) {
+            gameState.teamAuthorId = player.id;
+            gameState.teamAuthorName = player.name;
+            gameState.teamAuthorDeadline = roomNow() + TEAM_AUTHOR_MS;
+            gameState.teamDrawUntil = null;
+            gameState.teamTried = [...new Set([...(gameState.teamTried || []), player.id])];
+        }
+        function updateTeamAuthorState(now) {
+            if (gameState.teamDrawUntil && now < gameState.teamDrawUntil) return false;
+            const author = gameState.players.find(p => p.id === gameState.teamAuthorId && !p.away);
+            if (author && !gameState.teamAuthorDeadline) { assignTeamAuthor(author); return true; }
+            if (author && now < gameState.teamAuthorDeadline) return false;
+            const prev = gameState.teamAuthorName;
+            const reason = prev ? (author ? `وقت ${prev} خلص.` : `${prev} مبقاش متاح.`) : 'مقدرناش نختار حد يكتب البطاقة.';
+            const next = gameState.players.find(p => p.id !== gameState.currentPlayerId && !p.away && !(gameState.teamTried || []).includes(p.id));
+            let text;
+            if (next) { assignTeamAuthor(next); text = `${reason} ${next.name} هيكتب البطاقة بداله.`; }
+            else {
+                gameState.phase = 'choice';
+                gameState.choiceDeadline = now + 30000;
+                gameState.teamAuthorId = null; gameState.teamAuthorName = null;
+                gameState.teamAuthorDeadline = null; gameState.teamDrawUntil = null;
+                text = `${reason} مفيش حد تاني يكتب، فاختار سؤال أو تحدي.`;
+            }
+            gameState.authorNotice = {at:now, text};
+            lastAuthorNotice = gameState.roomCode + ':' + now;
+            showToast(text, 'warning');
+            return true;
+        }
         window.pickTeamCardType = guard('pickTeamCardType', async () => {
             if (!isMyTurn() || gameState.phase !== 'choice') return;
-            if (isHost() && deliverAimedCard()) { await persistState(true); renderGameUI(); return; }
-            const teammates = gameState.players.filter(p => p.id !== gameState.currentPlayerId);
-            if (teammates.length === 0) {
-                showToast('هذا الخيار متاح عند وجود لاعبين آخرين في الفريق!', 'warning');
-                return;
-            }
+            if (isHost()) return startTeamAuthorChoice();
+            if (gameState.requestCard) return;
+            gameState.requestCard = {type:'team', byId:myDevicePlayerId, at:roomNow()};
+            setIntent('card', {type:'team', at:gameState.requestCard.at});
+            await persistState(true);
+        });
+        async function startTeamAuthorChoice() {
+            if (!isHost() || gameState.phase !== 'choice') return;
+            if (deliverAimedCard()) { await persistState(true); renderGameUI(); return; }
+            const teammates = gameState.players.filter(p => p.id !== gameState.currentPlayerId && !p.away);
+            if (!teammates.length) { showToast('محتاج لاعب تاني عشان تختار من الفريق.', 'warning'); return; }
             playPopSound();
-
             gameState.phase = 'team_author';
             gameState.choiceDeadline = null;
             gameState.teamAuthorDifficulty = pickDifficulty(gameState.currentPlayerId);
             gameState.teamAuthorId = null;
             gameState.teamAuthorName = null;
+            gameState.teamAuthorDeadline = null;
+            gameState.teamTried = [];
+            const drawUntil = roomNow() + 6000;
+            gameState.teamDrawUntil = drawUntil;
             await persistState(true);
             renderGameUI();
 
@@ -7894,14 +7995,19 @@
             setTimeout(async () => {
                 clearInterval(tInt);
                 playWinSound();
-                gameState.teamAuthorId = chosenAuthor.id;
-                gameState.teamAuthorName = chosenAuthor.name;
+                if (!isHost() || gameState.phase !== 'team_author' || gameState.teamDrawUntil !== drawUntil) return;
+                if (gameState.players.some(p => p.id === chosenAuthor.id && !p.away)) assignTeamAuthor(chosenAuthor);
+                else { gameState.teamDrawUntil = null; updateTeamAuthorState(roomNow()); }
                 await persistState(true);
                 renderTeamAuthorUI();
             }, 2350);
-        });
+        }
 
         function renderTeamAuthorUI() {
+            const timer = document.getElementById('team-author-timer');
+            const seconds = gameState.teamAuthorDeadline ? Math.max(0, Math.ceil((gameState.teamAuthorDeadline - roomNow()) / 1000)) : 0;
+            timer.classList.toggle('hidden', !gameState.teamAuthorDeadline);
+            timer.textContent = seconds > 0 ? 'فاضل ' + durationText(seconds) + ' للكاتب.' : 'وقت الكتابة خلص.';
             const teammates = gameState.players.filter(p => p.id !== gameState.currentPlayerId);
             const canvas = document.getElementById('mini-team-wheel-canvas');
             if (canvas && teammates.length > 0) {
@@ -7944,7 +8050,7 @@
                 formBox.classList.add('hidden');
                 waitBox.classList.add('hidden');
             } else {
-                headline.innerText = `🎯 الكاتب المختار من الفريق: ${gameState.teamAuthorName} — الصعوبة المطلوبة: ${difficultyLabel(gameState.teamAuthorDifficulty || 1)}`;
+                headline.innerText = `🎯 ${gameState.teamAuthorName} هيكتب البطاقة • الصعوبة: ${difficultyLabel(gameState.teamAuthorDifficulty || 1)}`;
                 const amIAuthor = gameState.mode === 'local' || gameState.teamAuthorId === myDevicePlayerId;
                 if (amIAuthor) {
                     formBox.classList.remove('hidden');
@@ -7976,13 +8082,14 @@
 
         window.submitTeamCustomCard = guard('submitTeamCustomCard', async () => {
             if (gameState.phase !== 'team_author') return;
+            if (!gameState.teamAuthorDeadline || roomNow() >= gameState.teamAuthorDeadline) { showToast('وقت كتابة البطاقة خلص.', 'warning'); return; }
             if (gameState.mode === 'online' && gameState.teamAuthorId !== myDevicePlayerId) {
-                showToast('الكاتب المختار فقط يرسل السؤال', 'warning');
+                showToast('الكاتب اللي اتختار هو اللي يقدر يبعت البطاقة.', 'warning');
                 return;
             }
             const text = document.getElementById('team-author-text').value.trim();
             if (text.length < 4) {
-                showToast('يرجى كتابة نص السؤال أو التحدي بوضوح!', 'error');
+                showToast('اكتب نص واضح للسؤال أو التحدي.', 'error');
                 return;
             }
 
@@ -7995,7 +8102,7 @@
                     document.getElementById('team-opt-3').value.trim()
                 ];
                 if (opts.some(o => !o)) {
-                    showToast('يرجى تعبئة جميع الخيارات الأربعة للسؤال!', 'error');
+                    showToast('اكتب الاختيارات الأربعة للسؤال.', 'error');
                     return;
                 }
                 const correctRadio = document.querySelector('input[name="team_correct_opt"]:checked');
@@ -8012,7 +8119,7 @@
                     text,
                     options: shuffled,
                     answer: correctAnswer,
-                    hint: 'سؤال خاص من أحد أعضاء الفريق!'
+                    hint: 'حد من الفريق كتب لك السؤال ده.'
                 };
             } else {
                 newCard = {
@@ -8024,7 +8131,7 @@
                     text,
                     options: null,
                     answer: null,
-                    hint: 'نفذ التحدي بدقة في مربع الإجابة قبل انتهاء الوقت!',
+                    hint: 'اكتب إجابتك قبل ما الوقت يخلص.',
                     validationRule: { type: 'words', minCount: 3 }
                 };
             }
@@ -8049,7 +8156,7 @@
             gameState.currentCard = card;
             gameState.phase = 'card';
             gameState.cardDuration = cardTimeMs(gameState.currentCard);
-            gameState.cardDeadline = Date.now() + gameState.cardDuration;
+            gameState.cardDeadline = roomNow() + gameState.cardDuration;
             gameState.graceUntil = null;
             gameState.extraTimeNotice = null;
             gameState.requestExtraTime = null;
@@ -8067,7 +8174,7 @@
         }
 
         function notifyDeckReset() {
-            showToast('انتهت كل البطاقات المتاحة، فبدأنا من جديد من أولها. ضيف بطاقاتك من زر «بطاقاتي» عشان الجولات تفضل جديدة.', 'warning');
+            showToast('البطاقات المتاحة خلصت، فبنلعبها تاني من الأول. ضيف بطاقاتك من زر «بطاقاتي» عشان الجولات تفضل جديدة.', 'warning');
         }
 
         function roomScopedHistory() {
@@ -8145,7 +8252,7 @@
             gameState.cardDeadline = null;
             gameState.requestCard = null;
             gameState.pendingTeamCard = null;
-            gameState.choiceDeadline = Date.now() + 30000;
+            gameState.choiceDeadline = roomNow() + 30000;
             return true;
         }
 
@@ -8161,12 +8268,12 @@
             if (pools.length && !pools.some(c => !used.has(c.id))) {
                 const inScope = new Set(pools.map(c => c.id));
                 gameState.usedCardIds = (gameState.usedCardIds || []).filter(id => !inScope.has(id));
-                gameState.deckResetNotice = Date.now();
+                gameState.deckResetNotice = roomNow();
                 lastDeckNotice = gameState.deckResetNotice;
                 notifyDeckReset();
             }
             gameState.phase = 'choice';
-            gameState.choiceDeadline = Date.now() + 30000;
+            gameState.choiceDeadline = roomNow() + 30000;
             return true;
         }
 
@@ -8178,7 +8285,7 @@
                 return;
             }
             if (gameState.mode === 'online' && !isHost()) {
-                gameState.backRequest = Date.now();
+                gameState.backRequest = roomNow();
                 setIntent('back', { at: gameState.backRequest });
                 await persistState(true);
                 showToast('بطلب من منشئ الغرفة يرجّعك لاختيار البطاقة…', 'info');
@@ -8200,7 +8307,7 @@
                 return;
             }
             if (gameState.mode === 'online' && !isHost()) {
-                gameState.restartRequest = Date.now();
+                gameState.restartRequest = roomNow();
                 setIntent('restart', { at: gameState.restartRequest });
                 await persistState(true);
                 showToast('بطلب من منشئ الغرفة يخلّيك تلعب البطاقات من الأول…', 'info');
@@ -8256,7 +8363,7 @@
                 const seenN = ex ? safeNum((gameState.seenCount || {})[ex.playerId], 0, 6000, 0) : 0;
                 exReason.innerText = (filterActive
                     ? 'خلّص كل الأسئلة المتاحة في الأقسام اللي اخترتها. اللعبة واقفة هنا مؤقتاً، ومحدش خارج منها.'
-                    : 'شاف كل البطاقات المتاحة. اللعبة واقفة هنا مؤقتاً، ومحدش خارج منها.')
+                    : 'شاف كل البطاقات المتاحة. اللعبة واقفة مؤقتاً لحد ما نضيف بطاقات، ومحدش خرج.')
                     + (seenN ? ` • شفت ${seenN} بطاقة من الغرفة` : '');
             }
         }
@@ -8319,7 +8426,7 @@
             if (!cardId) return;
             if (ratedCardIds.has(cardId)) return;
             if (!isFirebaseReady || !db) {
-                showToast('تقييم البطاقات بيتسجل في اللعب الأونلاين. اللعب شغال عادي.', 'warning');
+                showToast('التقييم بيتسجل في الغرف الأونلاين بس.', 'warning');
                 return;
             }
             ratedCardIds.add(cardId);
@@ -8337,7 +8444,7 @@
                 ratedCardIds.delete(cardId);
                 renderCardRatingBox();
                 const code = err && err.code ? err.code : 'خطأ';
-                showToast('مش قادر أسجّل التقييم دلوقتي (' + code + '). اللعب مكمّل عادي.', 'warning');
+                showToast('التقييم مش متاح دلوقتي. اللعب مكمّل عادي.', 'warning');
             }
         });
 
@@ -8363,7 +8470,7 @@
             if ((gameState.hintRevealed || gameState.answerRevealed) && card.hint) {
                 hintBox.classList.remove('hidden');
                 document.getElementById('card-hint-text').innerText = card.hint;
-                if (hintLabel) hintLabel.innerText = gameState.answerRevealed ? 'الشرح:' : 'تلميح ذكي:';
+                if (hintLabel) hintLabel.innerText = card.id?.startsWith('team_') ? 'ملاحظة:' : (gameState.answerRevealed ? 'الشرح:' : 'تلميح:');
             } else {
                 hintBox.classList.add('hidden');
             }
@@ -8491,7 +8598,8 @@
             const tally = voteTally();
             const elig = eligibleVoters(pv);
             const deadline = pv.deadline || gameState.verdictDeadline || 0;
-            const left = Math.max(0, Math.ceil((deadline - Date.now()) / 1000));
+            const breakLeft = pv.rulingDeadline ? Math.max(0, Math.ceil((pv.rulingDeadline - roomNow()) / 1000)) : 0;
+            const left = Math.max(0, Math.ceil((deadline - roomNow()) / 1000));
             const outcome = voteOutcome();
             const breakNow = hostMustBreakVote(pv);
 
@@ -8547,9 +8655,12 @@
                 const myVote = votes[myDevicePlayerId];
                 if (breakNow && isHost()) {
                     promptEl.innerText = outcome === 'tie'
-                        ? 'تعادل الأصوات، انت اللي بتحكم'
+                        ? 'تعادل الأصوات، إنت اللي بتحكم'
                         : 'محدش صوّت، انت اللي بتحكم';
                     showActions(true);
+                } else if (breakNow) {
+                    promptEl.innerText = 'مستنيين حكم المنشئ. لو ماحكمش، اللعبة هتقبل الإجابة.';
+                    hideActions();
                 } else if (amAnswerer) {
                     promptEl.innerText = `استنى تصويت الفريق على إجابتك`;
                     hideActions();
@@ -8559,25 +8670,15 @@
                 } else if (amEligible && myVote) {
                     promptEl.innerText = `صوتك: ${myVote === 'yes' ? 'صح' : 'غلط'} • مستنيين الباقي`;
                     hideActions();
-                } else if (breakNow) {
-                    promptEl.innerText = outcome === 'tie' ? 'تعادل الأصوات، المنشئ بيحكم' : 'محدش صوّت، المنشئ بيحكم';
-                    hideActions();
-                } else if (left <= 0 && !isHost()) {
-                    // G4: التصويت خلص ومحدش حكم — اللاعب مش قادر يعمل أي حاجة
-                    promptEl.innerText = 'التصويت خلص ومحدش حكم. بنستنى المنشئ ١٥ ثانية، أو خد القيادة وكمّل.';
-                    hideActions();
-                    if (votersBox) {
-                        votersBox.innerHTML = '<button onclick="claimHostNow()" class="w-full py-2.5 rounded-xl bg-indigo-600 text-white text-xs font-black btn-press">خد القيادة وكمّل</button>';
-                    }
                 } else {
                     panel.classList.add('hidden');
                     return;
                 }
             }
 
-            timerEl.innerText = left > 0
-                ? `باقي ${left} ثانية للتصويت`
-                : 'خلص وقت التصويت';
+            timerEl.innerText = breakNow
+                ? (breakLeft ? 'فاضل ' + durationText(breakLeft) + ' لحكم المنشئ.' : 'بنستنى حكم المنشئ.')
+                : (left > 0 ? 'باقي ' + durationText(left) + ' للتصويت' : 'خلص وقت التصويت');
         }
 
         function applyChoiceResult(selectedOpt) {
@@ -8589,7 +8690,7 @@
             stopCardTimer();
 
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingChoice = null;
             if (player) {
                 player.missed = 0;
@@ -8599,15 +8700,15 @@
                 playWinSound();
                 gameState.autoResultData = {
                     success: true,
-                    title: `🎉 إجابة صحيحة! (+${cfg.win} نقطة لـ ${player?.name})`,
-                    sub: 'سيتم الانتقال تلقائياً للجولة التالية...'
+                    title: `🎉 صح! (+${arNumber(cfg.win)} لـ ${player?.name})`,
+                    sub: 'بننتقل للجولة اللي بعدها...'
                 };
             } else {
                 playLoseSound();
                 gameState.autoResultData = {
                     success: false,
-                    title: `❌ إجابة خاطئة! (${losePenaltyText(cfg)})`,
-                    sub: `الإجابة الصحيحة هي: ${correct == null ? 'غير متاحة' : correct}`
+                    title: `الإجابة غلط (${losePenaltyText(cfg)})`,
+                    sub: `الإجابة الصح: ${correct == null ? 'غير متاحة' : correct}`
                 };
             }
         }
@@ -8615,7 +8716,7 @@
         // G1: إجابة على الدقيقة الأخيرة — لو الوقت خلص، نقولها بدل ما تختفي في سكوت
         function noteLateAnswer() {
             if (!gameState.cardDeadline) return false;
-            if (Date.now() <= gameState.cardDeadline) return false;
+            if (roomNow() <= gameState.cardDeadline) return false;
             showToast('الوقت خلص قبل ما توصل إجابتك. لو مش اتحسبت، دورك اللي جاي هتلحق فيه.', 'warning');
             return true;
         }
@@ -8629,7 +8730,7 @@
                 await persistState(true);
                 renderActiveCard();
             } else {
-                gameState.pendingChoice = { opt: selectedOpt, byId: gameState.currentPlayerId, at: Date.now() };
+                gameState.pendingChoice = { opt: selectedOpt, byId: gameState.currentPlayerId, at: roomNow() };
                 setIntent('choice', { opt: selectedOpt, at: gameState.pendingChoice.at });
                 await persistState(true);
                 renderActiveCard();
@@ -8641,14 +8742,14 @@
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             stopCardTimer();
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingSkip = null;
             gameState.submittedResponse = '(اتخطت البطاقة بعد انتقال القيادة)';
             if (player) player.missed = 0;
             gameState.autoResultData = {
                 success: true,
                 title: '⏭️ اتخطت البطاقة من غير خصم',
-                sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة، فمافيش خصم. ينتقل الدور تلقائياً...'
+                sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة، فمافيش خصم. الدور هيتنقل لوحده...'
             };
             persistState(true);
             renderActiveCard();
@@ -8659,13 +8760,13 @@
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             stopCardTimer();
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingSkip = null;
             if (player) { player.missed = 0; player.score += accept ? cfg.win : -cfg.lose; }
             if (accept) playWinSound(); else playLoseSound();
             gameState.autoResultData = accept
-                ? { success: true, title: `✅ المنشئ حكم إن الإجابة صح (+${cfg.win} نقطة)`, sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة. ينتقل الدور تلقائياً...' }
-                : { success: false, title: `❌ المنشئ حكم إن الإجابة غلط (${losePenaltyText(cfg)})`, sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة. ينتقل الدور تلقائياً...' };
+                ? { success: true, title: `✅ المنشئ حكم إن الإجابة صح (+${pointsText(cfg.win)})`, sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة. الدور هيتنقل لوحده...' }
+                : { success: false, title: `❌ المنشئ حكم إن الإجابة غلط (${losePenaltyText(cfg)})`, sub: 'القيادة اتنقلت ومكانش معانا إجابة البطاقة. الدور هيتنقل لوحده...' };
             persistCardStateSafe();
         }
         function persistCardStateSafe() {
@@ -8695,15 +8796,15 @@
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             stopCardTimer();
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingSkip = null;
-            gameState.submittedResponse = '(تم تخطي هذه البطاقة)';
+            gameState.submittedResponse = '(البطاقة دي اتخطّت)';
             if (player) { player.missed = 0; player.score -= cfg.lose; }
             playLoseSound();
             gameState.autoResultData = {
                 success: false,
-                title: `⏭️ تم التخطي (${losePenaltyText(cfg)})`,
-                sub: 'ينتقل الدور تلقائياً...'
+                title: `⏭️ البطاقة اتخطّت (${losePenaltyText(cfg)})`,
+                sub: 'الدور هيتنقل لوحده...'
             };
         }
 
@@ -8714,7 +8815,7 @@
             const player = gameState.players.find(p => p.id === gameState.currentPlayerId);
             stopCardTimer();
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingAnswer = null;
             gameState.submittedResponse = text;
             if (player) {
@@ -8725,12 +8826,12 @@
                 playWinSound();
                 gameState.autoResultData = {
                     success: true,
-                    title: `✅ إجابة صحيحة! (+${cfg.win} نقطة لـ ${player?.name})`,
-                    sub: 'يتم الآن الانتقال للجولة التالية تلقائياً...'
+                    title: `صح! (+${arNumber(cfg.win)} لـ ${player?.name})`,
+                    sub: 'بننتقل للجولة اللي بعدها...'
                 };
             } else {
                 playLoseSound();
-                gameState.autoResultData = { success: false, title: `❌ إجابة غير مطابقة (-${cfg.lose} نقاط)`, sub: check.reason || '' };
+                gameState.autoResultData = { success: false, title: `الإجابة مش مطابقة${cfg.lose ? ` (-${pointsText(cfg.lose)})` : ''}`, sub: check.reason || '' };
             }
         }
 
@@ -8740,7 +8841,7 @@
             const text = gameState.pendingVerdict ? gameState.pendingVerdict.text : gameState.submittedResponse;
             stopCardTimer();
             gameState.answerRevealed = true;
-            gameState.resultAt = Date.now();
+            gameState.resultAt = roomNow();
             gameState.pendingVerdict = null;
             gameState.verdictDeadline = null;
             gameState.verdictVote = null;
@@ -8754,15 +8855,15 @@
                 playWinSound();
                 gameState.autoResultData = {
                     success: true,
-                    title: `✅ قُبلت الإجابة (+${cfg.win} نقطة لـ ${player?.name})`,
-                    sub: `${source} — الانتقال للجولة التالية...`
+                    title: `✅ قُبلت الإجابة (+${arNumber(cfg.win)} لـ ${player?.name})`,
+                    sub: `${source} — بننتقل للجولة اللي بعدها...`
                 };
             } else {
                 playLoseSound();
                 gameState.autoResultData = {
                     success: false,
-                    title: `❌ رُفضت الإجابة (-${cfg.lose} نقاط)`,
-                    sub: `${source} — الانتقال للجولة التالية...`
+                    title: `الفريق رفض الإجابة${cfg.lose ? ` (-${pointsText(cfg.lose)})` : ''}`,
+                    sub: `${source} — بننتقل للجولة اللي بعدها...`
                 };
             }
         }
@@ -8789,7 +8890,7 @@
 
             if (completed) {
                 if (!text) {
-                    showToast('يرجى كتابة إجابتك أولاً!', 'error');
+                    showToast('اكتب إجابتك الأول.', 'error');
                     return;
                 }
                 const rule = gameState.currentCard ? gameState.currentCard.validationRule : null;
@@ -8800,7 +8901,7 @@
                     return;
                 }
                 if (rule && rule.type === 'exact') {
-                    gameState.pendingAnswer = { text, byId: gameState.currentPlayerId, at: Date.now() };
+                    gameState.pendingAnswer = { text, byId: gameState.currentPlayerId, at: roomNow() };
                     setIntent('answer', { text, at: gameState.pendingAnswer.at });
                 } else if (gameState.players.length < 2) {
                     // لاعب واحد: المدقق الآلي هو الحكم، بلا تحكيم ذاتي
@@ -8812,8 +8913,8 @@
                     renderGameUI();
                     return;
                 } else {
-                    const until = Date.now() + VOTE_MS;
-                    gameState.pendingVerdict = { text, byId: gameState.currentPlayerId, at: Date.now(), deadline: until };
+                    const until = roomNow() + VOTE_MS;
+                    gameState.pendingVerdict = { text, byId: gameState.currentPlayerId, at: roomNow(), deadline: until };
                     gameState.verdictDeadline = until;
                     gameState.verdictVotes = {};
                     setIntent('answer', { text, at: gameState.pendingVerdict.at });
@@ -8827,7 +8928,7 @@
                     if (gameState.pendingAnswer) { applyExactAnswer(gameState.pendingAnswer.text); await persistState(true); renderActiveCard(); }
                 }
             } else {
-                gameState.pendingSkip = { byId: gameState.currentPlayerId, at: Date.now() };
+                gameState.pendingSkip = { byId: gameState.currentPlayerId, at: roomNow() };
                 setIntent('skip', { at: gameState.pendingSkip.at });
                 stopCardTimer();
                 await persistState(true);
@@ -8845,6 +8946,7 @@
             // حكم المنشئ النهائي بعد التعادل أو لما محدش صوّت (بيتقدم على فحص الأهلية
             // لأن جهاز اللعب المحلي مش لاعب)
             if (isHost() && voter === myDevicePlayerId && hostMustBreakVote(pv)) {
+                if (pv.rulingDeadline && roomNow() >= pv.rulingDeadline) return;
                 applyVerdict(!!accept, voteOutcome() === 'tie' ? 'حكم المنشئ بعد التعادل' : 'حكم المنشئ بعد ما محدش صوّت');
                 await persistState(true);
                 renderActiveCard();
@@ -8865,7 +8967,7 @@
             gameState.verdictVotes = { ...(gameState.verdictVotes || {}), [voter]: accept ? 'yes' : 'no' };
             // الصوت بيروح في إشارة اللاعب، والمنشئ هو اللي بيجمعه في الغرفة
             if (voter === myDevicePlayerId) {
-                gameState.verdictVote = { accept: !!accept, byId: voter, at: Date.now() };
+                gameState.verdictVote = { accept: !!accept, byId: voter, at: roomNow() };
                 setIntent('vote', { accept: !!accept, at: gameState.verdictVote.at });
             }
             await persistState(true);
@@ -8902,7 +9004,7 @@
                     await persistState(true);
                     renderActiveCard();
                 } else {
-                    gameState.request5050 = { byId: myDevicePlayerId, at: Date.now() };
+                    gameState.request5050 = { byId: myDevicePlayerId, at: roomNow() };
                     setIntent('l5050', { at: gameState.request5050.at });
                     await persistState(true);
                     showToast('جاري حذف إجابتين...', 'info');
@@ -8915,7 +9017,7 @@
                     await persistState(true);
                     renderActiveCard();
                 } else {
-                    gameState.requestCard = { type: gameState.currentCard.cardType, skip: true, byId: myDevicePlayerId, at: Date.now() };
+                    gameState.requestCard = { type: gameState.currentCard.cardType, skip: true, byId: myDevicePlayerId, at: roomNow() };
                     setIntent('card', { type: gameState.currentCard.cardType, skip: true, at: gameState.requestCard.at });
                     await persistState(true);
                     showToast('جاري تبديل البطاقة...', 'info');
@@ -8930,9 +9032,9 @@
             const player = (gameState.players || []).find(p => p.id === playerId);
             used[playerId] = true;
             gameState.extraTimeUsed = used;
-            gameState.cardDeadline = (gameState.cardDeadline || Date.now()) + 15000;
+            gameState.cardDeadline = (gameState.cardDeadline || roomNow()) + 15000;
             if (gameState.graceUntil) gameState.graceUntil += 15000;
-            gameState.extraTimeNotice = { byId: playerId, byName: player ? player.name : 'اللاعب', at: Date.now() };
+            gameState.extraTimeNotice = { byId: playerId, byName: player ? player.name : 'اللاعب', at: roomNow() };
             gameState.requestExtraTime = null;
             return true;
         }
@@ -8952,7 +9054,7 @@
                 renderActiveCard();
             } else {
                 if (gameState.requestExtraTime) return;
-                gameState.requestExtraTime = { byId: myDevicePlayerId, at: Date.now() };
+                gameState.requestExtraTime = { byId: myDevicePlayerId, at: roomNow() };
                 setIntent('extra', { at: gameState.requestExtraTime.at });
                 await persistState(true);
                 showToast('جاري إضافة ١٥ ثانية…', 'info');
@@ -8972,12 +9074,14 @@
             for (let step = 1; step <= n; step++) {
                 const cand = (gameState.currentPlayerIndex + step) % n;
                 const pl = gameState.players[cand];
-                // اللاعب الغايب بيتخطى، واللي غاب مرتين برضه
-                const ok = !pl.away && (pl.missed || 0) < 2;
+                // الغايب اللي احتفظ بمقعده بس هو اللي دوره بيتخطى.
+                const ok = !pl.away;
                 if (ok || step === n) { nextIdx = cand; break; }
             }
             gameState.currentPlayerIndex = nextIdx;
-            gameState.currentPlayerId = gameState.players[nextIdx].id;
+            const next = gameState.players[nextIdx];
+            if (!next.away && (next.missed || 0) >= 2) next.missed = 0;
+            gameState.currentPlayerId = next.id;
             gameState.teamAuthorId = null;
             gameState.teamAuthorName = null;
             gameState.cardDeadline = null;
@@ -8994,7 +9098,7 @@
             gameState.resultAt = null;
 
             gameState.phase = (gameState.mode === 'local' && gameState.players.length > 1) ? 'handoff' : 'choice';
-            gameState.choiceDeadline = gameState.phase === 'choice' ? Date.now() + 30000 : null;
+            gameState.choiceDeadline = gameState.phase === 'choice' ? roomNow() + 30000 : null;
             await persistState(true);
             renderGameUI();
         }
@@ -9002,7 +9106,7 @@
         window.startTurnAfterHandoff = guard('startTurnAfterHandoff', async () => {
             if (!isHost()) return;
             gameState.phase = 'choice';
-            gameState.choiceDeadline = Date.now() + 30000;
+            gameState.choiceDeadline = roomNow() + 30000;
             await persistState(true);
             renderGameUI();
         });
@@ -9041,9 +9145,9 @@
                     <div class="flex flex-col items-center text-center">
                         <span class="text-2xl mb-1">${rankOf(p) === 1 ? '<i class="fas fa-crown text-amber-400"></i>' : (rankOf(p) === 2 ? '<i class="fas fa-medal text-slate-300"></i>' : (rankOf(p) === 3 ? '<i class="fas fa-award text-amber-700"></i>' : ''))}</span>
                         <span class="font-black text-xs sm:text-sm text-white truncate w-full px-1 mb-1">${esc(p.name)}</span>
-                        <span class="text-xs font-extrabold text-amber-400 mb-2">${safeNum(p.score, -100000, 100000, 0)} نقطة • المركز ${rankOf(p)}</span>
+                        <span class="text-xs font-extrabold text-amber-400 mb-2">${pointsText(safeNum(p.score, -100000, 100000, 0))} • المركز ${arNumber(rankOf(p))}</span>
                         <div class="w-full ${heights[visualPos]} rounded-t-2xl bg-gradient-to-b ${gradients[visualPos]} border-t-2 flex items-center justify-center font-black text-2xl text-white/90">
-                            ${rankOf(p)}
+                            ${arNumber(rankOf(p))}
                         </div>
                     </div>
                 `;
@@ -9059,7 +9163,7 @@
                         gone.sort((a, b) => b.score - a.score).map(d =>
                             `<div class="flex items-center justify-between px-3 py-2 rounded-xl bg-slate-900/60 border border-slate-800/70">
                                 <span class="text-xs font-bold text-slate-300">${esc(d.name)}</span>
-                                <span class="text-xs font-black text-slate-400">${safeNum(d.score, -100000, 100000, 0)} نقطة</span>
+                                <span class="text-xs font-black text-slate-400">${pointsText(safeNum(d.score, -100000, 100000, 0))}</span>
                             </div>`).join('');
                 } else {
                     departedBox.classList.add('hidden');
@@ -9072,10 +9176,10 @@
                 list.innerHTML += `
                     <div class="flex items-center justify-between px-4 py-3 rounded-2xl bg-slate-900/90 border border-slate-800">
                         <div class="flex items-center gap-3">
-                            <span class="w-7 h-7 rounded-xl bg-slate-800 text-slate-300 font-black text-xs flex items-center justify-center">${rankOf(p)}</span>
+                            <span class="w-7 h-7 rounded-xl bg-slate-800 text-slate-300 font-black text-xs flex items-center justify-center">${arNumber(rankOf(p))}</span>
                             <span class="font-extrabold text-sm text-white">${esc(p.name)}</span>
                         </div>
-                        <span class="font-black text-sm text-amber-400">${safeNum(p.score, -100000, 100000, 0)} نقطة</span>
+                        <span class="font-black text-sm text-amber-400">${pointsText(safeNum(p.score, -100000, 100000, 0))}</span>
                     </div>
                 `;
             });
@@ -9119,23 +9223,23 @@
                     <div>
                         <label class="block text-xs font-bold text-slate-400 mb-1">مستوى الصعوبة</label>
                         <select id="custom-level" class="w-full px-3 py-2.5 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
-                            <option value="1">المرحلة 1 (سهلة)</option>
-                            <option value="2">المرحلة 2 (متوسطة)</option>
-                            <option value="3">المرحلة 3 (صعبة)</option>
+                            <option value="1">المرحلة ١ (سهلة)</option>
+                            <option value="2">المرحلة ٢ (متوسطة)</option>
+                            <option value="3">المرحلة ٣ (صعبة)</option>
                         </select>
                         <p class="mt-1 text-[11px] text-slate-400">الصعوبة بتساعد اللعبة تختار من البطاقات العامة.</p>
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 mb-1">نص التحدي أو السؤال <span class="text-slate-500">(حتى 180 حرفاً)</span></label>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">نص التحدي أو السؤال <span class="text-slate-500">(حتى ١٨٠ حرف)</span></label>
                         <textarea id="custom-text" rows="2" maxlength="180" placeholder="اكتب التحدي أو السؤال هنا..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold"></textarea>
                     </div>
                     <div id="custom-answer-wrap" class="hidden">
-                        <label class="block text-xs font-bold text-slate-400 mb-1">الإجابة الصحيحة (اختياري، حتى 60 حرفاً)</label>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">الإجابة الصحيحة (اختياري، حتى ٦٠ حرف)</label>
                         <p class="mb-1 text-[11px] text-slate-400">سيبها فاضية لو عايز الفريق يصوّت على الإجابة.</p>
                         <input id="custom-answer" type="text" maxlength="60" placeholder="اكتب الإجابة..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
                     </div>
                     <div>
-                        <label class="block text-xs font-bold text-slate-400 mb-1">تلميح (اختياري، حتى 90 حرفاً)</label>
+                        <label class="block text-xs font-bold text-slate-400 mb-1">تلميح (اختياري، حتى ٩٠ حرف)</label>
                         <p class="mb-1 text-[11px] text-slate-400">التلميح بيظهر لو اللاعب استخدم زر «تلميح».</p>
                         <input id="custom-hint" type="text" maxlength="90" placeholder="تلميح يقرب الإجابة..." class="w-full px-3 py-2 rounded-xl bg-slate-900 border border-slate-700 text-white text-xs font-bold">
                     </div>
@@ -9209,7 +9313,7 @@
                     } else upsertRoomCard(card);
                     editingCard = null;
                     refreshCardIndex(); saveMyCards(); updateMyCardsUI();
-                    closeModal(); showToast('تم حفظ التعديل', 'success');
+                    closeModal(); showToast('التعديل اتحفظ', 'success');
                 } catch (err) { showToast('ماقدرناش نحفظ التعديل. جرّب تاني.', 'warning'); }
                 return;
             }
@@ -9247,7 +9351,7 @@
                     }
                     const code = gameState.roomCode;
                     if (!myUid() || !db || !isFirebaseReady) { showToast(submissionMessage('error'), 'warning'); return; }
-                    const issued = Math.max(Date.now(), (Number(gameState.cardMeta?.[myUid()]?.issued) || 0) + 1);
+                    const issued = Math.max(roomNow(), (Number(gameState.cardMeta?.[myUid()]?.issued) || 0) + 1);
                     keepOutgoingRoomCard({code, request:{id:newItem.id, kind:type === 'challenge' ? 'c' : 'q', level, text, hint, targetId:target, issued, session:gameState.aimedSession}});
                     try {
                         await setDoc(signalDocRef(code, myUid()), mySignalPayload(), {merge:true});
@@ -9286,7 +9390,7 @@
             const row = (card, kind) => `
                 <div class="flex items-start gap-2 p-2.5 rounded-xl bg-slate-900/90 border border-slate-800">
                     <div class="flex-grow min-w-0">
-                        <p class="text-[11px] text-slate-400 font-bold mb-0.5">${kind === 'c' ? 'تحدي' : 'سؤال'} • المرحلة ${safeNum(card.level, 1, 3, 1)}</p>
+                        <p class="text-[11px] text-slate-400 font-bold mb-0.5">${kind === 'c' ? 'تحدي' : 'سؤال'} • المرحلة ${arNumber(safeNum(card.level, 1, 3, 1))}</p>
                         <p class="text-xs font-bold text-white break-words">${esc(card.text)}</p>
                         <p class="text-[11px] text-slate-400">${card.targetId ? 'موجّهة لـ ' + esc(gameState.players.find(p => p.id === card.targetId)?.name || 'لاعب غادر') : 'لكل الغرفة'}</p>
                     </div>
@@ -9303,7 +9407,7 @@
                 <div class="space-y-4">
                     <p class="text-[11px] text-slate-400">${gameState.mode === 'online' ? 'ضيف بطاقة لكل الغرفة أو وجّهها للاعب. البطاقات بتتضاف من غير موافقة.' : 'ضيف سؤال أو تحدي خاص بيك قبل ما اللعبة تسحب من البطاقات الجاهزة.'}</p>
                     <div class="space-y-2">
-                        <p class="text-xs font-black text-slate-300">${isHostOrLocal && gameState.mode === 'online' ? 'بطاقات الغرفة' : 'بطاقاتك'} (${questions.length + challenges.length})</p>
+                        <p class="text-xs font-black text-slate-300">${isHostOrLocal && gameState.mode === 'online' ? 'بطاقات الغرفة' : 'بطاقاتك'} (${arNumber(questions.length + challenges.length)})</p>
                         ${(questions.length + challenges.length) === 0
                             ? '<p class="text-xs text-slate-400 leading-relaxed">لا توجد بطاقات بعد. اضغط «إضافة بطاقة» عشان تكتب أول بطاقة.</p>'
                             : `<div class="space-y-2 max-h-64 overflow-y-auto pr-1">
@@ -9315,13 +9419,13 @@
                 </div>`;
 
             openModal('<i class="fas fa-layer-group text-indigo-400"></i> بطاقاتي', body,
-                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">إغلاق</button>
+                `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">اقفل</button>
                  <button onclick="closeModal(); openAddContentModal();" class="px-5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-black">إضافة بطاقة</button>`);
         };
 
         window.deleteCustomCard = (kind, id) => {
             openModal('<i class="fas fa-trash-can text-rose-400"></i> حذف البطاقة',
-                '<p class="text-xs text-slate-300">هل تريد حذف هذه البطاقة نهائياً من بطاقاتك؟</p>',
+                '<p class="text-xs text-slate-300">تحذف البطاقة دي من بطاقاتك؟</p>',
                 `<button onclick="openMyCardsModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">إلغاء</button>
                  <button data-game-action="confirm-delete" data-game-id="${esc(id)}" data-game-kind="${esc(kind)}" class="px-5 py-2 rounded-xl bg-rose-600 text-white text-xs font-black">حذف</button>`);
         };
@@ -9346,7 +9450,7 @@
                 showToast('منشئ الغرفة فقط يمكنه بدء جولة جديدة!', 'warning');
                 return;
             }
-            gameState.aimedSession = Date.now();
+            gameState.aimedSession = roomNow();
             gameState.level = 1;
             gameState.roundInLevel = 1;
             gameState.totalRoundsPlayed = 0;
@@ -9375,7 +9479,7 @@
                 gameState.currentPlayerIndex = 0;
                 gameState.currentPlayerId = gameState.players[0].id;
                 gameState.phase = 'choice';
-                gameState.choiceDeadline = Date.now() + 30000;
+                gameState.choiceDeadline = roomNow() + 30000;
             } else {
                 gameState.wheelSpunForStart = false;
                 gameState.phase = 'wheel';
@@ -9389,7 +9493,7 @@
             if (getActiveScreen() === 'home') return;
             openModal(
                 '<i class="fas fa-house text-indigo-400"></i> العودة للقائمة الرئيسية',
-                '<p>هل تريد العودة للشاشة الرئيسية؟ سيتم حفظ تقدمك وسجل الأسئلة المستخدمة تلقائياً.</p>',
+                '<p>هترجع للشاشة الرئيسية؟ تقدمك هيتحفظ لوحده.</p>',
                 `<button onclick="closeModal()" class="px-4 py-2 rounded-xl bg-slate-800 text-slate-300 text-xs font-bold">البقاء هنا</button>
                  <button onclick="closeModal(); stopCardTimer(); showScreen('home');" class="px-5 py-2 rounded-xl bg-indigo-600 text-white text-xs font-extrabold">نعم، العودة</button>`
             );
@@ -9407,7 +9511,7 @@
                         const banner = document.getElementById('saved-session-banner');
                         banner.classList.remove('hidden');
                         document.getElementById('saved-session-info').innerText =
-                            `المرحلة ${saved.level} • ${saved.players.length} لاعب ${saved.roomCode ? '• غرفة ' + saved.roomCode : ''}`;
+                            `المرحلة ${arNumber(saved.level)} • ${playersText(saved.players.length)} ${saved.roomCode ? '• غرفة ' + saved.roomCode : ''}`;
                         return;
                     }
                 }
@@ -9440,12 +9544,12 @@
                     }
                     if (gameState.phase === 'card') {
                         // دقيقة جديدة بدل معاقبة اللاعب على وقت مضى وهو خارج اللعبة
-                        gameState.cardDeadline = Date.now() + 60000;
+                        gameState.cardDeadline = roomNow() + 60000;
                         gameState.answerRevealed = false;
                     }
                     showScreen(gameState.phase === 'finished' ? 'leaderboard'
                         : gameState.phase === 'lobby' ? 'lobby' : 'game');
-                    showToast('تم استرجاع جلستك المحفوظة بنجاح!', 'success');
+                    showToast('رجعت لجلستك المحفوظة.', 'success');
                     if (gameState.mode === 'online' && gameState.roomCode) {
                         // V2: اللاعب مش عارف إذا كان معاه نفس الجولة ولا نسخة قديمة
                         showNetBanner('رجعت للجولة اللي كنت فيها. لو حاسس إن حاجة واقفة، اضغط هنا للتحديث.', 'تحديث', () => location.reload());
@@ -9454,7 +9558,7 @@
                     }
                 }
             } catch (e) {
-                showToast('تعذر استرجاع الجلسة السابقة', 'error');
+                showToast('ماقدرناش نرجّع جلستك اللي فاتت.', 'error');
             }
         };
 
@@ -9474,7 +9578,7 @@
                 openJoinRoomBox();
                 document.getElementById('join-room-code').value = roomParam.toUpperCase();
                 if (myDevicePlayerName) document.getElementById('join-player-name').value = myDevicePlayerName;
-                showToast(`دعوة للغرفة ${roomParam.toUpperCase()}. اكتب اسمك واضغط «دخول الغرفة الآن».`, 'info');
+                showToast(`دعوة للغرفة ${roomParam.toUpperCase()}. اكتب اسمك واضغط «ادخل الغرفة».`, 'info');
             } else {
                 const savedRaw = localStorage.getItem('tahadi_alshilla_save');
                 let resumedOnline = false;
@@ -9494,7 +9598,7 @@
                     showNetBanner('مش قادر أوصل لخدمة الغرف (النت). اللعب على جهاز واحد شغال عادي.', 'جرّب الاتصال تاني', () => reconnectSession());
                     netBannerState = 'init';
                 } else {
-                    showToast('اللعب بين الأجهزة غير مفعّل في هذه النسخة، فاللعب متاح على هذا الجهاز فقط.', 'warning');
+                    showToast('النسخة دي بتشتغل على جهاز واحد بس.', 'warning');
                 }
             }
         });
