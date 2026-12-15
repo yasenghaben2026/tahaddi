@@ -99,9 +99,23 @@
             </div>
 
             <div id="tab-cards" class="space-y-2 hidden">
-                <p class="text-[11px] text-slate-400 px-1">اختار غرفة عشان تعرض البطاقات اللي اللاعبين أضافوها فيها. المسح بيشيل البطاقة من الغرفة بس، مش من جهاز اللي كتبها.</p>
+                <p class="text-[11px] text-slate-400 px-1">اعرض بطاقات كل الغرف أو غرفة واحدة. الإضافة للبنك بتعمل نسخة، والمسح بيشيل البطاقة من الغرفة بس.</p>
                 <select id="cards-room-picker" aria-label="الغرفة" class="w-full bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-[12px]"></select>
+                <input id="room-card-search" type="search" aria-label="بحث في بطاقات الغرف" placeholder="دوّر بالنص أو كود الغرفة أو اسم اللاعب" class="w-full bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-[12px]">
                 <div id="cards-list" class="space-y-2" aria-live="polite"></div>
+                <dialog id="room-bank-editor" class="w-[min(92vw,440px)] m-auto bg-[#151D30] text-white rounded-2xl p-4 border border-[#2A3550] backdrop:bg-black/65">
+                    <form id="room-bank-form" class="space-y-3">
+                        <h3 class="font-black">عدّل نسخة وأضفها للبنك</h3>
+                        <p class="text-[12px] text-slate-300">النص الجديد هيظهر في البنك. البطاقة الأصلية في الغرفة هتفضل زي ما هي.</p>
+                        <label for="room-bank-text" class="block text-[12px] font-bold">نص البطاقة (حتى 180 حرف)</label>
+                        <textarea id="room-bank-text" required minlength="4" maxlength="180" rows="4" class="w-full bg-[#0B0F19] border border-[#2A3550] rounded-xl p-3 text-[13px]"></textarea>
+                        <p id="room-bank-status" class="text-[12px] text-rose-300" role="status"></p>
+                        <div class="flex justify-end gap-2">
+                            <button id="room-bank-cancel" type="button" class="btn chip rounded-xl px-3 py-2 text-xs">إلغاء</button>
+                            <button id="room-bank-save" type="submit" class="btn bg-indigo-600 rounded-xl px-3 py-2 text-xs font-bold">أضف النسخة للبنك</button>
+                        </div>
+                    </form>
+                </dialog>
             </div>
 
             <div id="tab-feedback" class="space-y-3 hidden">
@@ -250,6 +264,10 @@
         let roomCards = [];
         let cardsStatus = 'idle';
         let cardsRequest = 0;
+        const ALL_ROOM_CARDS = '*';
+        let cardsFailedRooms = 0;
+        let bankCardSource = null;
+        let bankCardBusy = false;
         const pendingCardDeletes = new Set();
         let bannedWords = [];
         let currentUid = '';
@@ -355,6 +373,14 @@
             if (v === 1) return 'إشارة واحدة';
             if (v === 2) return 'إشارتين';
             return v + (v >= 3 && v <= 10 ? ' إشارات' : ' إشارة');
+        }
+
+        function cardsText(n) {
+            const v = Math.abs(Number(n) || 0);
+            if (!v) return 'مفيش بطاقات';
+            if (v === 1) return 'بطاقة واحدة';
+            if (v === 2) return 'بطاقتين';
+            return v + (v >= 3 && v <= 10 ? ' بطاقات' : ' بطاقة');
         }
 
         function staleRoomsText(n) {
@@ -493,66 +519,151 @@
         function renderCards() {
             const box = document.getElementById('cards-list');
             const picker = document.getElementById('cards-room-picker');
-            const room = rooms.find(r => r.__code === cardsRoom);
-            if (!room && cardsRoom) { cardsRoom = ''; cardsRequest++; roomCards = []; cardsStatus = 'idle'; }
-            picker.replaceChildren(new Option('اختار غرفة', ''), ...rooms.map(r => new Option(r.roomCode || r.__code, r.__code)));
-            picker.value = cardsRoom;
-            const message = !room ? 'اختار غرفة عشان تعرض بطاقاتها.'
-                : cardsStatus === 'loading' ? 'بنحمّل بطاقات الغرفة…'
-                : cardsStatus === 'error' ? 'ماقدرناش نحمّل بطاقات الغرفة. جرّب تاني.'
-                : !roomCards.length ? 'مفيش بطاقات مضافة في الغرفة دي.' : '';
-            if (message) {
-                box.innerHTML = '<p class="card rounded-2xl p-5 text-center text-[12px] text-slate-400">' + esc(message) + '</p>' +
-                    (cardsStatus === 'error' ? '<button data-open-room-cards="' + esc(cardsRoom) + '" class="btn chip px-3 py-2 rounded-xl text-xs">جرّب تاني</button>' : '');
-                return;
+            const all = cardsRoom === ALL_ROOM_CARDS;
+            if (cardsRoom && !all && !rooms.some(r => r.__code === cardsRoom)) {
+                cardsRoom = ''; cardsRequest++; roomCards = []; cardsStatus = 'idle';
             }
-            box.innerHTML = roomCards.map(card => {
-                const kind = card.kind === 'c' ? 'challenge' : 'question';
-                const label = kind === 'challenge' ? 'تحدي' : 'سؤال';
-                const color = kind === 'challenge' ? 'text-pink-300' : 'text-emerald-300';
-                return '<div class="card rounded-2xl p-3.5 space-y-2">' +
-                    '<div class="flex items-start justify-between gap-2">' +
-                        '<p class="text-[13px] font-bold leading-relaxed min-w-0 break-words">' + esc(card.text || '') + '</p>' +
-                        '<button data-room="' + esc(room.__code) + '" data-card="' + esc(card.id) + '" data-delete-room-card=""' + (pendingCardDeletes.has(JSON.stringify([room.__code, card.id])) ? ' disabled' : '') + '  class="btn shrink-0 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black">مسح</button>' +
-                    '</div>' +
-                    '<div class="flex flex-wrap gap-1.5 text-[10px]">' +
-                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] ' + color + '">' + label + '</span>' +
-                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] mono">' + esc(room.roomCode || room.__code) + '</span>' +
-                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + esc(authorNameOf(room, card)) + '</span>' +
-                    '</div>' +
-                '</div>';
-            }).join('');
+            picker.replaceChildren(new Option('اختار الغرفة', ''), new Option('كل الغرف', ALL_ROOM_CARDS), ...rooms.map(r => new Option(r.roomCode || r.__code, r.__code)));
+            picker.value = cardsRoom;
+            const search = normalizeArabic(document.getElementById('room-card-search').value).toLowerCase();
+            const byCode = new Map(rooms.map(room => [room.__code, room]));
+            const rows = roomCards.flatMap(card => {
+                const room = byCode.get(card.roomCode);
+                if (!room) return [];
+                const code = room.roomCode || room.__code;
+                const author = authorNameOf(room, card);
+                const group = String(card.category || '').startsWith('مجموعة:') ? card.category.slice('مجموعة:'.length) : '';
+                if (search && !normalizeArabic([card.text, code, author, group].join(' ')).toLowerCase().includes(search)) return [];
+                const kind = card.kind === 'c' ? '<span class="text-pink-300">تحدي</span>' : '<span class="text-emerald-300">سؤال</span>';
+                const data = ' data-room="' + esc(room.__code) + '" data-card="' + esc(card.id) + '"';
+                const busy = pendingCardDeletes.has(JSON.stringify([room.__code, card.id]));
+                return ['<div class="card rounded-2xl p-3.5 space-y-2">' +
+                    '<p class="text-[13px] font-bold leading-relaxed break-words">' + esc(card.text || '') + '</p>' +
+                    '<p class="flex flex-wrap gap-2 text-[11px] text-slate-300">' + kind +
+                    '<span class="mono">غرفة ' + esc(code) + '</span><span>' + esc(author) + '</span>' +
+                    (group ? '<span>مجموعة: ' + esc(group) + '</span>' : '') + '</p>' +
+                    '<div class="flex flex-wrap gap-1.5">' +
+                    '<button' + data + ' data-copy-room-card="direct" class="btn px-3 py-2 rounded-xl chip border border-[#2A3550] text-[11px] font-black">أضف للبنك</button>' +
+                    '<button' + data + ' data-copy-room-card="edit" class="btn px-3 py-2 rounded-xl chip border border-[#2A3550] text-[11px] font-black">عدّل وأضف</button>' +
+                    '<button' + data + ' data-delete-room-card=""' + (busy ? ' disabled' : '') + ' class="btn px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black">حذف</button></div></div>'];
+            });
+            const message = !cardsRoom ? 'اختار غرفة أو اعرض كل الغرف.'
+                : cardsStatus === 'loading' ? 'بنحمّل البطاقات…'
+                : cardsStatus === 'error' ? 'ماقدرناش نحمّل البطاقات.'
+                : cardsFailedRooms ? 'فيه ' + cardsFailedRooms + ' غرفة بطاقاتها ماتحمّلتش.'
+                : !rows.length ? (search ? 'مفيش بطاقات مطابقة للبحث.' : (all ? 'مفيش بطاقات مضافة في الغرف.' : 'مفيش بطاقات مضافة في الغرفة دي.')) : '';
+            box.innerHTML = (message ? '<p class="card rounded-2xl p-4 text-center text-[12px] text-slate-400">' + esc(message) + '</p>' : '') +
+                (cardsStatus === 'error' || cardsFailedRooms ? '<button data-open-room-cards="' + esc(cardsRoom) + '" class="btn chip px-3 py-2 rounded-xl text-xs">جرّب تاني</button>' : '') + rows.join('');
         }
 
         async function openRoomCards(code) {
-            const room = rooms.find(r => r.__code === code);
-            if (code && !room) return;
+            if (code && code !== ALL_ROOM_CARDS && !rooms.some(r => r.__code === code)) return;
             const request = ++cardsRequest;
             cardsRoom = code;
             roomCards = [];
+            cardsFailedRooms = 0;
             cardsStatus = code ? 'loading' : 'idle';
             switchTab('cards');
             renderCards();
             if (!code) return;
-            try {
-                const { collection, getDocs } = window.__fb;
-                const snap = await getDocs(collection(firestore, ...ROOMS_COLLECTION, code, 'cards'));
+            await loadSelectedRoomCards(code, request);
+        }
+
+        async function loadSelectedRoomCards(code, request) {
+            const { collection, getDocs } = window.__fb;
+            const codes = code === ALL_ROOM_CARDS ? rooms.map(r => r.__code) : [code];
+            const found = [];
+            let failed = 0;
+            // القراءة من المجموعات الفرعية بتاعة الغرف الحالية، من غير collectionGroup أو تغيير القواعد.
+            for (let i = 0; i < codes.length; i += 8) {
+                const batch = await Promise.allSettled(codes.slice(i, i + 8).map(async roomCode => {
+                    const snap = await getDocs(collection(firestore, ...ROOMS_COLLECTION, roomCode, 'cards'));
+                    return snap.docs.map(d => ({ ...d.data(), id: d.id, roomCode }));
+                }));
                 if (request !== cardsRequest) return;
-                roomCards = snap.docs.map(d => ({ ...d.data(), id: d.id }));
-                cardsStatus = 'ready';
-            } catch (err) {
-                if (request !== cardsRequest) return;
-                cardsStatus = 'error';
+                batch.forEach(entry => {
+                    if (entry.status === 'fulfilled') found.push(...entry.value);
+                    else failed++;
+                });
             }
+            if (request !== cardsRequest) return;
+            roomCards = found.sort((a, b) => (Number(b.at) || 0) - (Number(a.at) || 0));
+            cardsFailedRooms = failed;
+            cardsStatus = failed && failed === codes.length ? 'error' : 'ready';
             renderCards();
         }
 
+        function roomBankError(message) {
+            if (document.getElementById('room-bank-editor').open) document.getElementById('room-bank-status').textContent = message;
+            else toast(message, 'err');
+        }
+        async function copyRoomCardToBank(source, text) {
+            if (!source || currentUid !== ADMIN_UID || bankCardBusy) return false;
+            const clean = String(text || '').trim();
+            if (clean.length < 4 || clean.length > 180 || findBanned(clean)) {
+                roomBankError('النص لازم يكون من 4 لـ180 حرف ومن غير كلمات ممنوعة.');
+                return false;
+            }
+            bankCardBusy = true;
+            const save = document.getElementById('room-bank-save');
+            save.disabled = true;
+            try {
+                const {doc, runTransaction} = window.__fb;
+                const config = doc(firestore, ...CONFIG_DOC);
+                const origin = doc(firestore, ...ROOMS_COLLECTION, source.roomCode, 'cards', source.id);
+                const id = 'X_' + Date.now() + '_' + Math.random().toString(36).slice(2,10);
+                const result = await runTransaction(firestore, async tx => {
+                    const original = await tx.get(origin);
+                    if (!original.exists() || original.data().text !== source.text) return {reason:'changed'};
+                    const cfg = await tx.get(config);
+                    const extras = Array.isArray(cfg.data()?.extraCards) ? cfg.data().extraCards : [];
+                    const norm = normalizeArabic(clean);
+                    if (extras.some(c => normalizeArabic(c?.text) === norm) || ALL_BUILTIN.some(c => normalizeArabic(c.text) === norm)) return {reason:'duplicate'};
+                    if (extras.length >= 3000) return {reason:'full'};
+                    const body = original.data();
+                    const card = {id, text: clean, type: body.kind === 'c' ? 'challenge' : 'question',
+                        level: [1,2,3].includes(body.level) ? body.level : 1, category:'عام', answer:''};
+                    const extraCards = [...extras, card];
+                    if (cfg.exists()) tx.update(config, {extraCards});
+                    else tx.set(config, {extraCards});
+                    return {extraCards};
+                });
+                if (!result.extraCards) {
+                    roomBankError(result.reason === 'duplicate' ? 'النص ده موجود في البنك بالفعل.' : result.reason === 'full'
+                        ? 'البنك وصل للحد الأقصى للبطاقات المضافة.' : 'البطاقة اتغيّرت أو اتمسحت. حمّل القائمة وجرب تاني.');
+                    return false;
+                }
+                bankCfg.extraCards = result.extraCards;
+                renderBank();
+                toast('اتضافت نسخة للبنك. الأصل زي ما هو.', 'ok');
+                return true;
+            } catch (err) {
+                roomBankError('ماقدرناش نضيف النسخة للبنك. جرّب تاني.');
+                return false;
+            } finally {bankCardBusy = false; save.disabled = false;}
+        }
+
+        const bankCardDialog = document.getElementById('room-bank-editor');
+        document.getElementById('room-bank-cancel').addEventListener('click', () => { if (!bankCardBusy) bankCardDialog.close(); });
+        bankCardDialog.addEventListener('cancel', event => { if (bankCardBusy) event.preventDefault(); });
+        document.getElementById('room-bank-form').addEventListener('submit', async event => {
+            event.preventDefault();
+            if (await copyRoomCardToBank(bankCardSource, document.getElementById('room-bank-text').value)) bankCardDialog.close();
+        });
         document.getElementById('cards-room-picker').addEventListener('change', event => openRoomCards(event.target.value));
+        document.getElementById('room-card-search').addEventListener('input', renderCards);
         document.addEventListener('click', event => {
-            const button = event.target.closest('button[data-open-room-cards], button[data-delete-room-card]');
+            const button = event.target.closest('button[data-open-room-cards], button[data-delete-room-card], button[data-copy-room-card]');
             if (!button || button.disabled) return;
-            if (button.hasAttribute('data-open-room-cards')) openRoomCards(button.dataset.openRoomCards);
-            else deleteRoomCard(button);
+            if (button.hasAttribute('data-open-room-cards')) { openRoomCards(button.dataset.openRoomCards); return; }
+            if (button.hasAttribute('data-delete-room-card')) { deleteRoomCard(button); return; }
+            const source = roomCards.find(c => c.roomCode === button.dataset.room && c.id === button.dataset.card);
+            if (!source || currentUid !== ADMIN_UID || bankCardBusy) return;
+            if (button.dataset.copyRoomCard === 'direct') { void copyRoomCardToBank(source, source.text); return; }
+            bankCardSource = source;
+            document.getElementById('room-bank-status').textContent = '';
+            document.getElementById('room-bank-text').value = source.text || '';
+            bankCardDialog.showModal();
         });
 
         function renderWords() {
@@ -1047,15 +1158,15 @@
             }, { merge: true });
         }
 
-        // Firestore مش بيمسح الـsubcollections مع المستند: إشارات اللاعبين بتفضل مكانها، فبنمسحها بنفسنا
-        async function purgeRoomSignals(code) {
+        // Firestore مش بيمسح الـsubcollections مع المستند: إشارات اللاعبين وبطاقاتهم بتفضل مكانها، فبنمسحها بنفسنا
+        async function purgeRoomPart(code, part) {
             const { collection, getDocs, doc, deleteDoc } = window.__fb;
             let removed = 0, failed = 0;
             try {
-                const snap = await getDocs(collection(firestore, ...ROOMS_COLLECTION, code, 'signals'));
-                for (const signal of snap.docs) {
+                const snap = await getDocs(collection(firestore, ...ROOMS_COLLECTION, code, part));
+                for (const item of snap.docs) {
                     try {
-                        await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code, 'signals', signal.id));
+                        await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code, part, item.id));
                         removed++;
                     } catch (e) {
                         failed++;
@@ -1065,6 +1176,12 @@
                 return { removed, failed, listed: false };
             }
             return { removed, failed, listed: true };
+        }
+
+        async function purgeRoomChildren(code) {
+            const signals = await purgeRoomPart(code, 'signals');
+            const cards = await purgeRoomPart(code, 'cards');
+            return { signals, cards };
         }
 
         window.deleteRoom = async (btn) => {
@@ -1080,10 +1197,11 @@
                     await markRoomClosed(code, SINGLE_CLOSE_TEXT);
                     await new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS));
                 } catch (e) { /* العلامة فشلت: بنمسح عادي واللاعب هيشوف رسالة الإغلاق القصيرة */ }
-                const signals = await purgeRoomSignals(code);
+                const children = await purgeRoomChildren(code);
                 await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code));
-                toast('اتمسحت الغرفة ' + code + '، و' + signalsText(signals.removed) +
-                    (signals.failed ? ' (' + signalsText(signals.failed) + ' مامسحتش)' : ''), 'ok');
+                toast('اتمسحت الغرفة ' + code + '، و' + signalsText(children.signals.removed) + '، و' + cardsText(children.cards.removed) +
+                    (children.signals.failed ? ' (' + signalsText(children.signals.failed) + ' مامسحتش)' : '') +
+                    (children.cards.failed ? ' (' + cardsText(children.cards.failed) + ' مامسحتش)' : ''), 'ok');
                 await refreshAll();
             } catch (err) {
                 btn.disabled = false;
@@ -1132,12 +1250,14 @@
             }
             if (marked) await new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS));
             confirmBtn.textContent = 'بيمسح...';
-            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0;
+            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0, cardsGone = 0, cardsFailed = 0;
             for (const room of rooms.slice()) {
                 try {
-                    const signals = await purgeRoomSignals(room.__code);
-                    signalsGone += signals.removed;
-                    signalsFailed += signals.failed;
+                    const children = await purgeRoomChildren(room.__code);
+                    signalsGone += children.signals.removed;
+                    signalsFailed += children.signals.failed;
+                    cardsGone += children.cards.removed;
+                    cardsFailed += children.cards.failed;
                     await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, room.__code));
                     done++;
                 } catch (e) {
@@ -1150,11 +1270,14 @@
             const when = new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
             status.classList.remove('hidden');
             status.textContent = 'آخر مسح للكل: ' + roomsText(done) + ' من ' + roomsText(total) +
-                '، و' + signalsText(signalsGone) + (failed ? ' (' + roomsText(failed) + ' مامسحتش)' : '') +
-                (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : '') + ' — ' + when;
+                '، و' + signalsText(signalsGone) + '، و' + cardsText(cardsGone) +
+                (failed ? ' (' + roomsText(failed) + ' مامسحتش)' : '') +
+                (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : '') +
+                (cardsFailed ? ' (' + cardsText(cardsFailed) + ' مامسحتش)' : '') + ' — ' + when;
             toast((failed ? 'اتمسحت ' + roomsText(done) + ' من ' + roomsText(total) + '، و' + roomsText(failed) + ' مامسحتش'
-                : 'اتمسحت ' + roomsText(done)) + '، و' + signalsText(signalsGone) +
-                (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : ''), failed || signalsFailed ? 'err' : 'ok');
+                : 'اتمسحت ' + roomsText(done)) + '، و' + signalsText(signalsGone) + '، و' + cardsText(cardsGone) +
+                (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : '') +
+                (cardsFailed ? ' (' + cardsText(cardsFailed) + ' مامسحتش)' : ''), failed || signalsFailed || cardsFailed ? 'err' : 'ok');
             await refreshAll();
         };
 
@@ -1175,22 +1298,25 @@
                 return;
             }
             const { doc, deleteDoc } = window.__fb;
-            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0;
+            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0, cardsGone = 0, cardsFailed = 0;
             for (const room of stale) {
                 try {
-                    const signals = await purgeRoomSignals(room.__code);
-                    signalsGone += signals.removed;
-                    signalsFailed += signals.failed;
+                    const children = await purgeRoomChildren(room.__code);
+                    signalsGone += children.signals.removed;
+                    signalsFailed += children.signals.failed;
+                    cardsGone += children.cards.removed;
+                    cardsFailed += children.cards.failed;
                     await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, room.__code));
                     done++;
                 } catch (e) {
                     failed++;
                 }
             }
-            toast('اتمسحت ' + staleRoomsText(done) + '، و' + signalsText(signalsGone) +
+            toast('اتمسحت ' + staleRoomsText(done) + '، و' + signalsText(signalsGone) + '، و' + cardsText(cardsGone) +
                 (failed ? '، و' + roomsText(failed) + ' مامسحتش' : '') +
                 (signalsFailed ? '، و' + signalsText(signalsFailed) + ' مامسحتش' : '') +
-                (unknown ? '، و' + roomsText(unknown) + ' مش قادرين نقرا وقتها' : ''), failed || signalsFailed ? 'err' : 'ok');
+                (cardsFailed ? '، و' + cardsText(cardsFailed) + ' مامسحتش' : '') +
+                (unknown ? '، و' + roomsText(unknown) + ' مش قادرين نقرا وقتها' : ''), failed || signalsFailed || cardsFailed ? 'err' : 'ok');
             if (done) await refreshAll();
             else renderRooms();
         }
@@ -1225,8 +1351,10 @@
                 });
                 const room = rooms.find(r => r.__code === code);
                 if (room && nextIndex) room.cardIndex = nextIndex;
-                if (cardsRoom === code && cardsStatus === 'ready') roomCards = roomCards.filter(c => c.id !== cardId);
-                else if (cardsRoom === code && cardsStatus === 'loading') void openRoomCards(code);
+                if (cardsRoom === code || cardsRoom === ALL_ROOM_CARDS) {
+                    if (cardsStatus === 'ready') roomCards = roomCards.filter(c => c.id !== cardId || c.roomCode !== code);
+                    else if (cardsStatus === 'loading') void openRoomCards(cardsRoom);
+                }
                 renderStats();
                 renderRooms();
                 toast('اتمسحت البطاقة', 'ok');
@@ -1297,6 +1425,12 @@
                 }
 
                 renderAll();
+                if (cardsRoom) {
+                    const request = ++cardsRequest;
+                    cardsStatus = 'loading'; cardsFailedRooms = 0; roomCards = [];
+                    renderCards();
+                    if (cardsRoom) void loadSelectedRoomCards(cardsRoom, request);
+                }
                 void sweepStaleRooms();
             } catch (err) {
                 const code = err && err.code ? err.code : 'error';
