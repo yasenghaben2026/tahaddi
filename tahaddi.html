@@ -5,29 +5,19 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=5.0, user-scalable=yes">
     <title>تحدي الشلة | لعبة التحديات والأسئلة أونلاين</title>
     <meta name="description" content="تحدي الشلة: أسئلة وتحديات سريعة مع أصحابك، ٣٥ ثانية للسؤال و٩٠ للتحدي. العبوا أونلاين من أجهزتكم أو على جهاز واحد، من غير تحميل ومن غير حساب.">
-    <meta name="theme-color" content="#0B0F19">
-    <!-- أيقونات الموقع (الملفات جنب الصفحة في نفس المجلد) -->
-    <link rel="icon" type="image/png" sizes="16x16" href="favicon-16.png">
-    <link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
-    <link rel="icon" type="image/svg+xml" href="favicon.svg">
-    <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
-    <meta name="apple-mobile-web-app-title" content="تحدي الشلة">
     <meta property="og:type" content="website">
     <meta property="og:site_name" content="شلة">
     <meta property="og:title" content="تحدي الشلة — أسئلة وتحديات مع أصحابك">
-    <meta property="og:description" content="أسئلة وتحديات سريعة مع أصحابك في نفس الغرفة، من غير تحميل ومن غير حساب.">
+    <meta property="og:description" content="أسئلة وتحديات سريعة، ٣٥ ثانية للسؤال و٩٠ للتحدي. العبوا أونلاين من أجهزتكم أو على جهاز واحد بالتبادل.">
     <meta property="og:locale" content="ar_EG">
-    <meta property="og:url" content="https://yasenghaben2026.github.io/tahaddi/tahaddi.html">
     <meta property="og:image" content="https://yasenghaben2026.github.io/tahaddi/og.png">
-    <meta property="og:image:type" content="image/png">
     <meta property="og:image:width" content="1200">
     <meta property="og:image:height" content="630">
-    <meta property="og:image:alt" content="تحدي الشلة — أسئلة وتحديات مع أصحابك">
+    <meta property="og:image:alt" content="شلة — تحدي الشلة">
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="تحدي الشلة — أسئلة وتحديات مع أصحابك">
-    <meta name="twitter:description" content="أسئلة وتحديات سريعة مع أصحابك في نفس الغرفة، من غير تحميل ومن غير حساب.">
+    <meta name="twitter:description" content="أسئلة وتحديات سريعة، ٣٥ ثانية للسؤال و٩٠ للتحدي.">
     <meta name="twitter:image" content="https://yasenghaben2026.github.io/tahaddi/og.png">
-    <meta name="twitter:image:alt" content="تحدي الشلة — أسئلة وتحديات مع أصحابك">
     <!-- Tailwind CSS -->
     <script src="https://cdn.tailwindcss.com"></script>
     <!-- Google Fonts: Cairo -->
@@ -462,9 +452,6 @@
                         <button onclick="shareWhatsApp()" class="px-4 py-2.5 rounded-2xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md btn-press">
                             <i class="fab fa-whatsapp text-base"></i> دعوة واتساب
                         </button>
-                        <button onclick="shareRoomInvite()" class="px-4 py-2.5 rounded-2xl bg-gradient-to-r from-pink-600 to-rose-600 hover:from-pink-500 hover:to-rose-500 text-white font-bold text-xs flex items-center gap-1.5 shadow-md btn-press">
-                            <i class="fas fa-share-nodes"></i> شارك الدعوة
-                        </button>
                     </div>
                 </div>
                 <div id="online-config-warning" class="hidden p-3 rounded-2xl bg-amber-500/15 border border-amber-500/40 text-[11px] text-amber-100 leading-relaxed"></div>
@@ -574,9 +561,6 @@
                     </button>
                     <button onclick="shareWhatsApp()" class="px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-bold text-[11px] btn-press">
                         <i class="fab fa-whatsapp"></i> واتساب
-                    </button>
-                    <button onclick="shareRoomInvite()" class="px-2.5 py-1.5 rounded-xl bg-pink-600 hover:bg-pink-500 text-white font-bold text-[11px] btn-press">
-                        <i class="fas fa-share-nodes"></i> مشاركة
                     </button>
                 </div>
             </div>
@@ -3989,10 +3973,48 @@
             }, 10000);
         }
 
-        // R7: الغرفة اتقفلت أو اتمسحت
+        // قفل الإدارة: علامة بتتكتب في الغرفة قبل المسح عشان اللاعب يشوف سبب واضح
+        let adminClosedShown = false;
+        let adminClosed = false;
+        function adminClosedInfo(remote) {
+            if (!remote || typeof remote !== 'object') return null;
+            const at = safeStamp(remote.adminClosedAt);
+            const text = typeof remote.adminClosedText === 'string' ? safeStr(remote.adminClosedText, 200) : '';
+            return (at || text) ? { at, text } : null;
+        }
+        function stopRoomListening() {
+            adminClosed = true;
+            try { if (roomUnsubscribe) { roomUnsubscribe(); roomUnsubscribe = null; } } catch (e) { }
+            try { if (signalsUnsub) { signalsUnsub(); signalsUnsub = null; } } catch (e) { }
+            try { stopCardTimer(); } catch (e) { }
+            try { if (roomRetryTimer) { clearTimeout(roomRetryTimer); roomRetryTimer = null; } } catch (e) { }
+        }
+        window.adminBackHome = () => {
+            try { closeModal(); } catch (e) { }
+            try { hideTakeoverBanner(); } catch (e) { }
+            try { showScreen('home'); } catch (e) { }
+        };
+        function adminClosedRoom(info) {
+            if (adminClosedShown) return;
+            adminClosedShown = true;
+            stopRoomListening();
+            const text = (info && info.text) ? info.text : 'المسؤول قفل الغرف كلها. الغرفة دي مابقاش فيها لعب.';
+            window.openModal('قفل الإدارة للغرف',
+                '<p class="leading-relaxed">' + esc(text) + '</p>' +
+                '<p class="text-[11px] text-slate-400 mt-3">اسمك ونقاطك محفوظين على الجهاز، وتقدر تبدأ غرفة جديدة وتابعت اللعب عادي.</p>',
+                '<button onclick="adminBackHome()" class="px-5 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-500 text-white text-sm font-black">تمام، ارجع للرئيسية</button>');
+            const closeBtn = document.querySelector('#custom-modal button[onclick="closeModal()"]');
+            if (closeBtn) closeBtn.onclick = () => window.adminBackHome();
+            showToast('الغرفة اتقفلت من الإدارة', 'warning');
+            setTimeout(() => { if (adminClosedShown) window.adminBackHome(); }, 12000);
+        }
+
+        // R7: الغرفة اتقفلت أو اتمسحت من غير علامة (العلامة ماوصلتش)
         function roomGoneNotice() {
-            if (netBannerState === 'gone') return;
-            showNetBanner('الغرفة دي مابقتش موجودة (اتقفلت أو اتمسحت). اعمل غرفة جديدة وابعت الكود.', 'رجوع للرئيسية', () => {
+            if (netBannerState === 'gone' || adminClosedShown) return;
+            // المستند اختفى: مفيش غرفة نكتب فيها، فبنوقف أي كتابة عشان ما نعيدش إنشاءها ناقصة
+            adminClosed = true;
+            showNetBanner('الغرفة اتقفلت من الإدارة. اعمل غرفة جديدة وابعت الكود لأصحابك.', 'رجوع للرئيسية', () => {
                 try { closeModal(); } catch (e) { }
                 try { if (typeof goToHub === 'function') { goToHub(); return; } } catch (e) { }
                 location.reload();
@@ -4764,7 +4786,7 @@
         }
 
         async function writeMySignal() {
-            if (leavingRoom) return false;
+            if (leavingRoom || adminClosed) return false;
             const uid = myUid();
             const code = gameState.roomCode;
             if (!uid || !code || !isFirebaseReady || !db || !setDoc) return false;
@@ -4920,7 +4942,7 @@
         }
 
         async function persistState(pushToCloud = true) {
-            if (leavingRoom) return;
+            if (leavingRoom || adminClosed) return;
             if (pushToCloud && isHost()) deliverAimedCard();
             try {
                 if (!deckIsRoomScoped()) saveGlobalUsedCards(gameState.usedCardIds);
@@ -4968,6 +4990,10 @@
 
             if (isFirebaseReady && db) {
                 roomUnsubscribe = onSnapshot(roomDocRef(code), (snap) => {
+                    if (snap.exists() && adminClosedInfo(snap.data())) {
+                        adminClosedRoom(adminClosedInfo(snap.data()));
+                        return;
+                    }
                     if (snap.exists()) {
                         if (netBannerState === 'room' || netBannerState === 'gone') hideNetBanner();
                         if (roomRetryTimer) { clearTimeout(roomRetryTimer); roomRetryTimer = null; }
@@ -5011,7 +5037,10 @@
                 server:Math.max(server, previous ? previous.server + mono - previous.mono : 0), mono, stamp:server};
         }
         function putRoomClock(payload) {
-            if (serverTimestamp && myUid()) payload.hostClock = {uid:myUid(), epoch:Number(payload.hostEpoch) || 0, at:roomNow(), serverAt:serverTimestamp()};
+            if (!serverTimestamp || !myUid()) return;
+            payload.hostClock = {uid:myUid(), epoch:Number(payload.hostEpoch) || 0, at:roomNow(), serverAt:serverTimestamp()};
+            // وقت آخر نشاط للغرفة (سيرفر تايم ستامب). لوحة الإدارة بتقراه عشان تمسح الغرف القديمة.
+            payload.lastSeenAt = serverTimestamp();
         }
         let lastDeckNotice = 0;
         let lastRemoteAt = Date.now();
@@ -7259,50 +7288,6 @@
             const text = encodeURIComponent(getInviteMessage());
             window.open(`https://api.whatsapp.com/send?text=${text}`, '_blank');
         };
-
-        // مشاركة الدعوة من قائمة المشاركة في الموبايل (Web Share)، ولو المتصفح ماعندهاش ينسخ الرسالة
-        window.shareRoomInvite = async () => {
-            if (!(gameState.mode === 'online' && gameState.roomCode)) return;
-            const message = getInviteMessage();
-            if (navigator.share) {
-                try {
-                    await navigator.share({ title: 'تحدي الشلة', text: message });
-                    return;
-                } catch (err) {
-                    if (err && err.name === 'AbortError') return; // المستخدم قفل القائمة بنفسه
-                }
-            }
-            copyTextToClipboard(message, 'النسخ جاهز! ابعت الدعوة لأصحابك.');
-        };
-
-        // دخول بخطوة واحدة من رابط الدعوة: الكود جاي في الرابط (?room=CODE)
-        // لو الجهاز معاه اسم محفوظ بندخل على طول، ولو أول مرة بنفتح النافذة والكود متكتب جاهز.
-        async function joinFromInviteLink(rawCode) {
-            const code = String(rawCode || '').trim().toUpperCase().replace(/[^A-Z0-9\u0600-\u06FF]/g, '');
-            const codeField = document.getElementById('join-room-code');
-            const nameField = document.getElementById('join-player-name');
-            if (codeField) codeField.value = code;
-            if (nameField && myDevicePlayerName && !nameField.value) nameField.value = myDevicePlayerName;
-            if (code.length < 6) {
-                openJoinRoomBox();
-                showToast('رابط الدعوة ناقص. اكتب كود الغرفة اللي وصلك.', 'warning');
-                return;
-            }
-            if (!myDevicePlayerName) {
-                openJoinRoomBox();
-                showToast(`دعوة لغرفة ${code}. اكتب اسمك واضغط «ادخل الغرفة».`, 'info');
-                return;
-            }
-            showToast(`بندخلك غرفة ${code}…`, 'info');
-            await window.joinOnlineRoom();
-            if (gameState.mode === 'online' && gameState.roomCode === code) {
-                // نشيل الكود من الرابط عشان الريفريش يروح لاستكمال الجلسة مش لدخول جديد
-                try { history.replaceState(history.state, '', window.location.pathname + window.location.hash); } catch (e) { /* ignore */ }
-                return;
-            }
-            // الدخول ما تمّش: النافذة بتفتح عشان رسالة الخطأ تبان
-            openJoinRoomBox();
-        }
 
         window.initLocalSetup = () => {
             playPopSound();
@@ -9635,7 +9620,10 @@
             const params = new URLSearchParams(window.location.search);
             const roomParam = params.get('room');
             if (roomParam) {
-                await joinFromInviteLink(roomParam);
+                openJoinRoomBox();
+                document.getElementById('join-room-code').value = roomParam.toUpperCase();
+                if (myDevicePlayerName) document.getElementById('join-player-name').value = myDevicePlayerName;
+                showToast(`دعوة للغرفة ${roomParam.toUpperCase()}. اكتب اسمك واضغط «ادخل الغرفة».`, 'info');
             } else {
                 const savedRaw = localStorage.getItem('tahadi_alshilla_save');
                 let resumedOnline = false;

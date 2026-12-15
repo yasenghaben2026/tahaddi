@@ -86,6 +86,15 @@
 
             <div id="tab-rooms" class="space-y-2">
                 <p class="text-[11px] text-slate-400 px-1">الغرف مرتبة من الأحدث. المسح نهائي.</p>
+                <div class="card rounded-2xl p-3 space-y-2">
+                    <div class="flex items-start justify-between gap-2">
+                        <p class="text-[11px] text-slate-400 leading-relaxed min-w-0">
+                            الغرف اللي بقالها ٧ أيام من غير نشاط بتتمسح لوحدها أول ما تفتح الصفحة. الغرف اللي مفيش لها وقت نشاط مسجّل مش بتتمسح.
+                        </p>
+                        <button id="btn-wipe-rooms" onclick="openWipeAll()" class="btn shrink-0 px-3 py-2 rounded-xl bg-rose-500/15 border border-rose-500/40 text-rose-300 text-[11px] font-black">مسح كل الغرف</button>
+                    </div>
+                    <p id="wipe-all-status" class="hidden text-[11px] font-bold text-slate-300 leading-relaxed" aria-live="polite"></p>
+                </div>
                 <div id="rooms-list" class="space-y-2"></div>
             </div>
 
@@ -177,6 +186,21 @@
         <p id="footer-note" class="text-center text-[10px] text-slate-500 pt-2">تحدي الشلة • لوحة إدارة</p>
     </main>
 
+    <div id="wipe-modal" class="hidden fixed inset-0 z-50 bg-black/75 p-4 overflow-y-auto" role="dialog" aria-modal="true" aria-labelledby="wipe-title">
+        <div class="min-h-full flex items-center justify-center">
+            <div class="card rounded-2xl p-4 w-full max-w-sm space-y-3">
+                <h2 id="wipe-title" class="text-sm font-black text-rose-300">مسح كل الغرف</h2>
+                <p id="wipe-modal-count" class="text-[12px] text-slate-200 font-bold leading-relaxed"></p>
+                <p class="text-[11px] text-slate-400 leading-relaxed">المسح نهائي ومفيش رجوع. عشان الزرار يتفعّل، اكتب كلمة <span class="mono font-black text-slate-100">امسح</span> تحت.</p>
+                <input id="wipe-word" oninput="onWipeWord()" placeholder="اكتب: امسح" autocomplete="off" class="w-full bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-[12px] outline-none focus:border-rose-400">
+                <div class="flex gap-2">
+                    <button id="wipe-cancel" onclick="closeWipeAll()" class="flex-1 px-3 py-2.5 rounded-xl chip border border-[#2A3550] text-[12px] font-black">إلغاء</button>
+                    <button id="wipe-confirm" onclick="confirmWipeAll()" disabled class="flex-1 px-3 py-2.5 rounded-xl bg-rose-600 text-white text-[12px] font-black disabled:opacity-40 disabled:pointer-events-none">امسح الكل</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
     <div id="toast" class="fixed bottom-4 inset-x-4 z-50 hidden">
         <div id="toast-body" class="max-w-md mx-auto rounded-2xl px-4 py-3 text-sm font-bold text-center shadow-2xl"></div>
     </div>
@@ -201,6 +225,13 @@
         const ROOMS_COLLECTION = ['artifacts', APP_ID, 'public', 'data', 'rooms'];
         const CONFIG_DOC = ['artifacts', APP_ID, 'public', 'data', 'config', 'moderation'];
         const FEEDBACK_COLLECTION = ['artifacts', APP_ID, 'public', 'data', 'card_feedback'];
+        // غرفة بقالها ٧ أيام من غير نشاط = قديمة. الغرفة اللي مفيش لها وقت مسجّل بتتساب زي ما هي.
+        const STALE_ROOM_MS = 7 * 24 * 60 * 60 * 1000;
+        const WIPE_WORD = 'امسح';
+        // كلام الإغلاق اللي اللاعبين بيشوفوه قبل ما الغرفة تتمسح
+        const WIPE_CLOSE_TEXT = 'المسؤول قفل الغرف كلها. الغرفة دي اتقفلت ومابقاش فيها لعب.';
+        const SINGLE_CLOSE_TEXT = 'المسؤول قفل الغرفة دي. مابقاش فيها لعب.';
+        const CLOSE_WAIT_MS = 1800;
 
         const PHASE_LABELS = {
             lobby: 'في اللوبي',
@@ -275,11 +306,71 @@
             if (mins < 1) return 'الآن';
             if (mins < 60) return 'من ' + mins + ' دقيقة';
             const hours = Math.floor(mins / 60);
-            if (hours < 24) return 'من ' + hours + ' ساعة';
+            if (hours === 1) return 'من ساعة';
+            if (hours === 2) return 'من ساعتين';
+            if (hours < 24) return 'من ' + hours + ' ساعات';
             const days = Math.floor(hours / 24);
             if (days === 1) return 'من يوم';
-            if (days < 30) return 'من ' + days + ' يوم';
-            return new Date(ms).toLocaleDateString('ar-EG', { day: 'numeric', month: 'short', year: 'numeric' });
+            if (days === 2) return 'من يومين';
+            if (days < 30) return 'من ' + days + (days <= 10 ? ' أيام' : ' يوم');
+            const months = Math.floor(days / 30);
+            return months === 1 ? 'من شهر' : 'من ' + months + ' شهور';
+        }
+
+        // آخر نشاط للغرفة: lastSeenAt (سيرفر تايم ستامب)، وبعده hostClock.serverAt، وبعده hostClock.at.
+        function stampMs(value) {
+            if (!value) return 0;
+            try {
+                if (typeof value.toMillis === 'function') return Number(value.toMillis()) || 0;
+                if (typeof value === 'number') return Number.isFinite(value) && value > 0 ? value : 0;
+                if (typeof value.seconds === 'number') return Math.round(value.seconds * 1000);
+                if (typeof value === 'string') {
+                    const parsed = Date.parse(value);
+                    return Number.isFinite(parsed) ? parsed : 0;
+                }
+            } catch (e) { /* قيمة مش مقروءة */ }
+            return 0;
+        }
+
+        function lastActivityOf(room) {
+            const direct = stampMs(room && room.lastSeenAt);
+            if (direct > 0) return { at: direct, from: 'lastSeenAt' };
+            const server = stampMs(room && room.hostClock && room.hostClock.serverAt);
+            if (server > 0) return { at: server, from: 'hostClock.serverAt' };
+            const hostAt = stampMs(room && room.hostClock && room.hostClock.at);
+            if (hostAt > 0) return { at: hostAt, from: 'hostClock.at' };
+            return { at: 0, from: '' };
+        }
+
+        function roomsText(n) {
+            const v = Math.abs(Number(n) || 0);
+            if (v === 1) return 'غرفة واحدة';
+            if (v === 2) return 'غرفتين';
+            return v + (v >= 3 && v <= 10 ? ' غرف' : ' غرفة');
+        }
+
+        function signalsText(n) {
+            const v = Math.abs(Number(n) || 0);
+            if (!v) return 'مفيش إشارات';
+            if (v === 1) return 'إشارة واحدة';
+            if (v === 2) return 'إشارتين';
+            return v + (v >= 3 && v <= 10 ? ' إشارات' : ' إشارة');
+        }
+
+        function staleRoomsText(n) {
+            const v = Math.abs(Number(n) || 0);
+            if (v === 1) return 'غرفة قديمة واحدة';
+            if (v === 2) return 'غرفتين قديمتين';
+            return v + (v >= 3 && v <= 10 ? ' غرف قديمة' : ' غرفة قديمة');
+        }
+
+        function isStaleRoom(room) {
+            const at = lastActivityOf(room).at;
+            return at > 0 && (Date.now() - at) > STALE_ROOM_MS;
+        }
+
+        function fmtDay(ms) {
+            return new Date(ms).toLocaleDateString('ar-EG-u-nu-latn', { day: 'numeric', month: 'long', year: 'numeric' });
         }
 
         function normalizeArabic(str) {
@@ -381,10 +472,22 @@
                         '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + phase + '</span>' +
                         '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + count + ' لاعب</span>' +
                         '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550]">' + (cards === null ? 'عدد البطاقات مش متاح' : cards + ' بطاقة مضافة') + '</span>' +
-                        '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] text-slate-400">' + esc(fmtAgo(r.savedAt)) + '</span>' +
+                        activityChip(r) +
                     '</div>' +
                 '</div>';
             }).join('');
+        }
+
+        function activityChip(room) {
+            const activity = lastActivityOf(room);
+            if (!activity.at) {
+                return '<span class="chip rounded-lg px-2 py-1 border border-[#2A3550] text-slate-500">مفيش وقت نشاط مسجّل</span>';
+            }
+            const stale = (Date.now() - activity.at) > STALE_ROOM_MS;
+            return '<span data-activity="' + esc(activity.from) + '" class="chip rounded-lg px-2 py-1 border ' +
+                (stale ? 'border-rose-500/50 text-rose-300 font-black' : 'border-[#2A3550] text-slate-300') + '">' +
+                (stale ? 'قديمة • آخر نشاط ' : 'آخر نشاط ') + esc(fmtDay(activity.at)) +
+                ' (' + esc(fmtAgo(activity.at)) + ')</span>';
         }
 
         function renderCards() {
@@ -935,21 +1038,162 @@
             }
         };
 
+        // بنكتب علامة الإغلاق في الغرفة الأول، وبعدها بنستنى لحظة عشان اللاعبين يستلموها، وبعدها بنمسح
+        async function markRoomClosed(code, text) {
+            const { doc, setDoc, serverTimestamp } = window.__fb;
+            await setDoc(doc(firestore, ...ROOMS_COLLECTION, code), {
+                adminClosedText: text,
+                adminClosedAt: serverTimestamp()
+            }, { merge: true });
+        }
+
+        // Firestore مش بيمسح الـsubcollections مع المستند: إشارات اللاعبين بتفضل مكانها، فبنمسحها بنفسنا
+        async function purgeRoomSignals(code) {
+            const { collection, getDocs, doc, deleteDoc } = window.__fb;
+            let removed = 0, failed = 0;
+            try {
+                const snap = await getDocs(collection(firestore, ...ROOMS_COLLECTION, code, 'signals'));
+                for (const signal of snap.docs) {
+                    try {
+                        await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code, 'signals', signal.id));
+                        removed++;
+                    } catch (e) {
+                        failed++;
+                    }
+                }
+            } catch (e) {
+                return { removed, failed, listed: false };
+            }
+            return { removed, failed, listed: true };
+        }
+
         window.deleteRoom = async (btn) => {
             const code = btn.getAttribute('data-room');
             if (!code) return;
             if (!confirm('مسح الغرفة "' + code + '" نهائي؟ مفيش رجوع.')) return;
             btn.disabled = true;
+            const label = btn.textContent;
             try {
                 const { doc, deleteDoc } = window.__fb;
+                try {
+                    btn.textContent = 'بنبلّغ اللاعبين...';
+                    await markRoomClosed(code, SINGLE_CLOSE_TEXT);
+                    await new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS));
+                } catch (e) { /* العلامة فشلت: بنمسح عادي واللاعب هيشوف رسالة الإغلاق القصيرة */ }
+                const signals = await purgeRoomSignals(code);
                 await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code));
-                toast('اتمسحت الغرفة ' + code, 'ok');
+                toast('اتمسحت الغرفة ' + code + '، و' + signalsText(signals.removed) +
+                    (signals.failed ? ' (' + signalsText(signals.failed) + ' مامسحتش)' : ''), 'ok');
                 await refreshAll();
             } catch (err) {
                 btn.disabled = false;
+                btn.textContent = label;
                 toast('تعذّر المسح: ' + (err && err.code ? err.code : 'خطأ'), 'err');
             }
         };
+
+        window.openWipeAll = () => {
+            if (!rooms.length) { toast('مفيش غرف تمسحها', 'info'); return; }
+            document.getElementById('wipe-modal-count').textContent =
+                'هيتمسح ' + roomsText(rooms.length) + ' نهائي، وكل بطاقات اللاعبين اللي جواها.';
+            const input = document.getElementById('wipe-word');
+            input.value = '';
+            document.getElementById('wipe-confirm').disabled = true;
+            document.getElementById('wipe-modal').classList.remove('hidden');
+            input.focus();
+        };
+
+        window.onWipeWord = () => {
+            const typed = document.getElementById('wipe-word').value.trim();
+            document.getElementById('wipe-confirm').disabled = typed !== WIPE_WORD;
+        };
+
+        window.closeWipeAll = () => {
+            document.getElementById('wipe-modal').classList.add('hidden');
+        };
+
+        window.confirmWipeAll = async () => {
+            const typed = document.getElementById('wipe-word').value.trim();
+            if (typed !== WIPE_WORD) return;
+            const total = rooms.length;
+            const status = document.getElementById('wipe-all-status');
+            const confirmBtn = document.getElementById('wipe-confirm');
+            const cancelBtn = document.getElementById('wipe-cancel');
+            confirmBtn.disabled = true;
+            cancelBtn.disabled = true;
+            const { doc, deleteDoc } = window.__fb;
+            confirmBtn.textContent = 'بنبلّغ اللاعبين...';
+            let marked = 0;
+            for (const room of rooms.slice()) {
+                try {
+                    await markRoomClosed(room.__code, WIPE_CLOSE_TEXT);
+                    marked++;
+                } catch (e) { /* من غير علامة، اللاعب هيشوف رسالة الإغلاق القصيرة */ }
+            }
+            if (marked) await new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS));
+            confirmBtn.textContent = 'بيمسح...';
+            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0;
+            for (const room of rooms.slice()) {
+                try {
+                    const signals = await purgeRoomSignals(room.__code);
+                    signalsGone += signals.removed;
+                    signalsFailed += signals.failed;
+                    await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, room.__code));
+                    done++;
+                } catch (e) {
+                    failed++;
+                }
+            }
+            confirmBtn.textContent = 'امسح الكل';
+            cancelBtn.disabled = false;
+            closeWipeAll();
+            const when = new Date().toLocaleTimeString('ar-EG-u-nu-latn', { hour: '2-digit', minute: '2-digit' });
+            status.classList.remove('hidden');
+            status.textContent = 'آخر مسح للكل: ' + roomsText(done) + ' من ' + roomsText(total) +
+                '، و' + signalsText(signalsGone) + (failed ? ' (' + roomsText(failed) + ' مامسحتش)' : '') +
+                (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : '') + ' — ' + when;
+            toast((failed ? 'اتمسحت ' + roomsText(done) + ' من ' + roomsText(total) + '، و' + roomsText(failed) + ' مامسحتش'
+                : 'اتمسحت ' + roomsText(done)) + '، و' + signalsText(signalsGone) +
+                (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : ''), failed || signalsFailed ? 'err' : 'ok');
+            await refreshAll();
+        };
+
+        // المسح التلقائي: مرة واحدة كل ما الصفحة تفتح، واللي مفيش له وقت بيتساب ويتقال عليه.
+        let staleSweepRan = false;
+        async function sweepStaleRooms() {
+            if (staleSweepRan || !firestore || currentUid !== ADMIN_UID) return;
+            staleSweepRan = true;
+            const stale = [];
+            let unknown = 0;
+            for (const room of rooms) {
+                const activity = lastActivityOf(room);
+                if (!activity.at) { unknown++; continue; }
+                if ((Date.now() - activity.at) > STALE_ROOM_MS) stale.push(room);
+            }
+            if (!stale.length) {
+                if (unknown) toast('مفيش غرف قديمة. ' + roomsText(unknown) + ' مفيش لها وقت نشاط فسايبينها.', 'info');
+                return;
+            }
+            const { doc, deleteDoc } = window.__fb;
+            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0;
+            for (const room of stale) {
+                try {
+                    const signals = await purgeRoomSignals(room.__code);
+                    signalsGone += signals.removed;
+                    signalsFailed += signals.failed;
+                    await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, room.__code));
+                    done++;
+                } catch (e) {
+                    failed++;
+                }
+            }
+            toast('اتمسحت ' + staleRoomsText(done) + '، و' + signalsText(signalsGone) +
+                (failed ? '، و' + roomsText(failed) + ' مامسحتش' : '') +
+                (signalsFailed ? '، و' + signalsText(signalsFailed) + ' مامسحتش' : '') +
+                (unknown ? '، و' + roomsText(unknown) + ' مش قادرين نقرا وقتها' : ''), failed || signalsFailed ? 'err' : 'ok');
+            if (done) await refreshAll();
+            else renderRooms();
+        }
 
         async function deleteRoomCard(button) {
             const { room: code, card: cardId } = button.dataset;
@@ -1023,7 +1267,11 @@
                     data.__code = d.id;
                     return data;
                 });
-                rooms.sort((a, b) => (b.savedAt || 0) - (a.savedAt || 0));
+                rooms.sort((a, b) => {
+                    const aAt = lastActivityOf(a).at || Number(a.savedAt) || 0;
+                    const bAt = lastActivityOf(b).at || Number(b.savedAt) || 0;
+                    return bAt - aAt;
+                });
 
                 try {
                     const cfgSnap = await getDoc(doc(firestore, ...CONFIG_DOC));
@@ -1049,6 +1297,7 @@
                 }
 
                 renderAll();
+                void sweepStaleRooms();
             } catch (err) {
                 const code = err && err.code ? err.code : 'error';
                 const msg = code === 'permission-denied'
@@ -1063,6 +1312,10 @@
                 btn.textContent = 'تحديث';
             }
         };
+
+        document.addEventListener('keydown', (event) => {
+            if (event.key === 'Escape') closeWipeAll();
+        });
 
         // ==========================================
         // الإقلاع
