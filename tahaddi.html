@@ -3204,6 +3204,8 @@
         let lastYieldAt = 0;       // آخر مرة سلّمنا القيادة
         let lastTakeoverAt = 0;    // آخر مرة استلمنا القيادة
         let staleStreak = 0;       // عدد النبضات المتتالية اللي الغرفة فيها محتاجة منشئ
+        let yieldedHost = false;   // سلّمنا القيادة مرة؟ يبقى ما نرجعهاش لنفسنا تلقائياً
+        let hostGoneSince = 0;     // أول لحظة شوفنا فيها إن المنشئ مش موجود في الغرفة
         let lastRemotePlayers = null; // آخر قائمة لاعبين جاية من الغرفة (عشان جهاز غير المنشئ ما يشيلش حد)
         let lastRemoteLeftIds = null; // آخر قائمة خارجين من الغرفة، عشان ما يتمسحوش بالغلط
         let myDevicePlayerName = localStorage.getItem('tahadi_device_player_name') || '';
@@ -4359,6 +4361,219 @@
             updateMyCardsUI();
         }
 
+        // ==========================================
+        // إشارات اللاعبين: كل لاعب بيكتب مستنده هو بس، والمنشئ بيجمعها
+        // ==========================================
+        let signalsUnsub = null;
+        let signalsBaseline = 0;
+        let pendingJoinRequest = null;
+        let signalWriteBusy = false;
+        let signalWriteAgain = false;
+        const signalApplied = {};
+
+        function signalsCol(code) {
+            return collection(db, 'artifacts', appId, 'public', 'data', 'rooms', code, 'signals');
+        }
+        function signalDocRef(code, uid) {
+            return doc(db, 'artifacts', appId, 'public', 'data', 'rooms', code, 'signals', uid);
+        }
+
+        // نوايا اللاعب نفسه: مستند الغرفة مابيغيّرهاش، فهي بتفضل مستنية لحد ما المنشئ يطبقها
+        function setIntent(kind, value) {
+            gameState.myIntents = { ...(gameState.myIntents || {}), [kind]: value };
+        }
+        function clearIntents(kinds) {
+            const m = { ...(gameState.myIntents || {}) };
+            kinds.forEach(k => { delete m[k]; });
+            gameState.myIntents = m;
+        }
+
+        // إشارة اللاعب: نواياه هو بس، مافيش أي حاجة عن حالة الغرفة المشتركة
+        function mySignalPayload() {
+            const me = (gameState.players || []).find(p => p.id === myDevicePlayerId) || {};
+            const it = gameState.myIntents || {};
+            const t = v => safeNum(v, 0, 4102444800000, Date.now());
+            return {
+                pid: safeStr(myDevicePlayerId, 60),
+                token: safeStr(localStorage.getItem('tahadi_device_token') || '', 80),
+                name: safeStr(me.name || myDevicePlayerName || '', 40),
+                at: Date.now(),
+                seen: safeNum((gameState.seenCount || {})[myDevicePlayerId], 0, 6000, 0),
+                away: !!me.away,
+                left: (gameState.leftIds || []).includes(myDevicePlayerId),
+                answer: it.answer || null,
+                choice: it.choice || null,
+                skip: it.skip || null,
+                card: it.card || null,
+                l5050: it.l5050 || null,
+                extra: it.extra || null,
+                teamCard: it.teamCard || null,
+                vote: it.vote || null,
+                suggest: (gameState.cardSuggestions || []).filter(sg => sg && sg.byId === myDevicePlayerId).slice(0, 20),
+                back: it.back || null,
+                restart: it.restart || null,
+                join: pendingJoinRequest,
+                claim: hostClaim ? {
+                    epoch: safeNum(hostClaim.epoch, 0, 1000000, 0),
+                    at: safeNum(hostClaim.at, 0, 4102444800000, Date.now()),
+                    reason: safeStr(hostClaim.reason, 20)
+                } : null
+            };
+        }
+
+        async function writeMySignal() {
+            const uid = myUid();
+            const code = gameState.roomCode;
+            if (!uid || !code || !isFirebaseReady || !db || !setDoc) return false;
+            if (signalWriteBusy) { signalWriteAgain = true; return false; }
+            signalWriteBusy = true;
+            try {
+                await setDoc(signalDocRef(code, uid), mySignalPayload(), { merge: true });
+                return true;
+            } catch (err) {
+                cloudWriteFailed(err);
+                return false;
+            } finally {
+                signalWriteBusy = false;
+                if (signalWriteAgain) {
+                    signalWriteAgain = false;
+                    setTimeout(() => { writeMySignal(); }, 150);
+                }
+            }
+        }
+
+        // كل نيّة بتتطبق مرة واحدة بس، بمفتاح اللاعب + اسم النية + وقتها
+        function signalOnce(uid, field, at) {
+            if (!at) return false;
+            const k = uid + ':' + field;
+            if (!(k in signalApplied)) signalApplied[k] = signalsBaseline;
+            if (signalApplied[k] >= at) return false;
+            signalApplied[k] = at;
+            return true;
+        }
+
+        // المنشئ بيضيف المقعد الجديد بنفسه بدل ما الجهاز الداخل يكتب حالة الغرفة
+        function hostAcceptJoin(sig) {
+            const pid = safeStr(sig.pid, 60);
+            const name = safeStr(sig.name, 40).trim();
+            if (!pid || !name) return false;
+            if ((gameState.players || []).some(p => p.id === pid)) return false;
+            if ((gameState.players || []).length >= 12) return false;
+            if ((gameState.players || []).some(p => normalizeArabic(p.name) === normalizeArabic(name))) return false;
+            const runningPhases = ['wheel', 'choice', 'team_author', 'card', 'handoff', 'exhausted'];
+            gameState.players = [...(gameState.players || []), {
+                id: pid,
+                token: safeStr(sig.token, 80),
+                name,
+                score: 0,
+                missed: 0,
+                away: false,
+                awayAt: 0,
+                lifelines: { hint: 1, '5050': 1, skip: 1 }
+            }];
+            gameState.leftIds = (gameState.leftIds || []).filter(id => id !== pid);
+            if (runningPhases.includes(gameState.phase)) applyJoinRestart(name);
+            return true;
+        }
+
+        // تطبيق الإشارات: المنشئ بس، وكل نيّة مرة واحدة
+        function foldSignals(list) {
+            if (!isHost() || gameState.mode !== 'online' || !gameState.roomCode) return;
+            let changed = false;
+            const synth = {};
+            list.forEach(entry => {
+                const uid = entry.uid;
+                const sig = entry.data;
+                if (!uid || !sig || typeof sig !== 'object') return;
+                if (sig.join && signalOnce(uid, 'join', safeNum(sig.join.at, 0, 4102444800000, 0))) {
+                    if (hostAcceptJoin(sig)) changed = true;
+                }
+                const pid = safeStr(sig.pid, 60);
+                const player = (gameState.players || []).find(p => p.id === pid);
+                if (!player) return;
+                if (player.token && sig.token && player.token !== sig.token) return;
+                if (sig.seen != null && signalOnce(uid, 'seen', safeNum(sig.at, 0, 4102444800000, 0))) {
+                    gameState.seenCount = { ...(gameState.seenCount || {}), [pid]: safeNum(sig.seen, 0, 6000, 0) };
+                    changed = true;
+                }
+                if (sig.away === true && signalOnce(uid, 'away', safeNum(sig.at, 0, 4102444800000, 0))) {
+                    player.away = true;
+                    player.awayAt = Date.now();
+                    changed = true;
+                }
+                if (sig.left === true && signalOnce(uid, 'left', safeNum(sig.at, 0, 4102444800000, 0))) {
+                    gameState.leftIds = Array.from(new Set([...(gameState.leftIds || []), pid])).slice(0, 12);
+                    gameState.departed = [...(gameState.departed || []), { id: player.id, name: player.name, score: player.score || 0, at: Date.now() }].slice(0, 12);
+                    gameState.players = (gameState.players || []).filter(p => p.id !== pid);
+                    changed = true;
+                    return;
+                }
+                if (sig.vote && signalOnce(uid, 'vote', safeNum(sig.vote.at, 0, 4102444800000, 0))) {
+                    if (gameState.pendingVerdict && !gameState.answerRevealed) {
+                        gameState.verdictVotes = { ...(gameState.verdictVotes || {}), [pid]: sig.vote.accept ? 'yes' : 'no' };
+                        changed = true;
+                    }
+                }
+                if (Array.isArray(sig.suggest) && sig.suggest.length) {
+                    const incoming = safeSuggestions(sig.suggest);
+                    const byId = new Map((gameState.cardSuggestions || []).map(x => [x.id, x]));
+                    let added = false;
+                    incoming.forEach(sg => {
+                        if (!byId.has(sg.id) && !resolvedSuggestions.has(sg.id)) { byId.set(sg.id, sg); added = true; }
+                    });
+                    if (added) { gameState.cardSuggestions = Array.from(byId.values()).slice(0, 20); changed = true; }
+                }
+                if (sig.card && signalOnce(uid, 'card', safeNum(sig.card.at, 0, 4102444800000, 0))) {
+                    synth.requestCard = { type: sig.card.type === 'challenge' ? 'challenge' : 'question', skip: !!sig.card.skip, byId: pid, at: sig.card.at };
+                }
+                if (sig.choice && signalOnce(uid, 'choice', safeNum(sig.choice.at, 0, 4102444800000, 0))) {
+                    synth.pendingChoice = { opt: safeStr(sig.choice.opt, 200), byId: pid, at: sig.choice.at };
+                }
+                if (sig.answer && signalOnce(uid, 'answer', safeNum(sig.answer.at, 0, 4102444800000, 0))) {
+                    synth.pendingAnswer = { text: safeStr(sig.answer.text, 400), byId: pid, at: sig.answer.at };
+                }
+                if (sig.skip && signalOnce(uid, 'skip', safeNum(sig.skip.at, 0, 4102444800000, 0))) {
+                    synth.pendingSkip = { byId: pid, at: sig.skip.at };
+                }
+                if (sig.l5050 && signalOnce(uid, 'l5050', safeNum(sig.l5050.at, 0, 4102444800000, 0))) {
+                    synth.request5050 = { byId: pid, at: sig.l5050.at };
+                }
+                if (sig.extra && signalOnce(uid, 'extra', safeNum(sig.extra.at, 0, 4102444800000, 0))) {
+                    synth.requestExtraTime = { byId: pid, at: sig.extra.at };
+                }
+                if (sig.teamCard && signalOnce(uid, 'teamCard', safeNum(sig.teamCard.at, 0, 4102444800000, 0))) {
+                    const tc = cardFromDoc(sig.teamCard);
+                    if (tc) synth.pendingTeamCard = tc;
+                }
+                if (sig.back && signalOnce(uid, 'back', safeNum(sig.back, 0, 4102444800000, 0))) {
+                    if (applyBackToChoiceFor(pid)) changed = true;
+                }
+                if (sig.restart && signalOnce(uid, 'restart', safeNum(sig.restart, 0, 4102444800000, 0))) {
+                    if (applyRestartDeckFor(pid)) changed = true;
+                }
+            });
+            if (Object.keys(synth).length) {
+                handleHostDuties(synth);
+                changed = true;
+            }
+            if (changed) persistState(true);
+        }
+
+        function listenToSignals(code) {
+            if (signalsUnsub) { signalsUnsub(); signalsUnsub = null; }
+            if (!isFirebaseReady || !db || !collection || !onSnapshot) return;
+            // كل نيّة أقدم من آخر كتابة اتقبلت في الغرفة اعتبرناها متطبقة، فما تتطبقش مرتين.
+            // واللي اتكتب بعدها (إجابة في الطريق مثلاً) بيتطبق عادي.
+            signalsBaseline = safeNum(gameState.remoteSavedAt, 0, 4102444800000, 0) || (Date.now() - clockSkew);
+            signalsUnsub = onSnapshot(signalsCol(code), (snap) => {
+                const list = [];
+                snap.forEach(d => {
+                    try { list.push({ uid: d.id, data: d.data() }); } catch (e) { /* ignore */ }
+                });
+                foldSignals(list);
+            }, () => {});
+        }
+
         async function persistState(pushToCloud = true) {
             try {
                 if (!deckIsRoomScoped()) saveGlobalUsedCards(gameState.usedCardIds);
@@ -4372,10 +4587,15 @@
                 if (gameState.mode === 'online' && gameState.roomCode) {
                     localStorage.setItem(`tahadi_room_${gameState.roomCode}`, JSON.stringify(saveObj));
                     if (pushToCloud && isFirebaseReady && db && auth?.currentUser) {
-                        // بلا انتظار: كتابة الشبكة لا يجوز أن تجمّد الأزرار على اتصال ضعيف
-                        setDoc(roomDocRef(gameState.roomCode), toCloudDoc(saveObj), { merge: true }).catch(err => {
-                            cloudWriteFailed(err);
-                        });
+                        // غير المنشئ ما بيكتبش مستند الغرفة خالص: بيكتب إشارته هو بس
+                        if (isHost()) {
+                            // بلا انتظار: كتابة الشبكة لا يجوز أن تجمّد الأزرار على اتصال ضعيف
+                            setDoc(roomDocRef(gameState.roomCode), toCloudDoc(saveObj), { merge: true }).catch(err => {
+                                cloudWriteFailed(err);
+                            });
+                        } else {
+                            return writeMySignal();
+                        }
                     }
                 }
             } catch (e) { /* Ignore */ }
@@ -4397,10 +4617,15 @@
                     if (snap.exists()) applyRemoteState(snap.data());
                 }, () => {});
             }
+            // إشارات اللاعبين بتتقرا على جهاز المنشئ بس
+            if (isHost()) listenToSignals(code);
+            else if (signalsUnsub) { signalsUnsub(); signalsUnsub = null; }
         }
 
         let clockSkew = 0;
         let lastDeckNotice = 0;
+        let lastRemoteAt = Date.now();
+        let signalStuckShown = false;
 
         // ==========================================
         // استقبال حالة الغرفة: قائمة بيضاء بأنواع وحدود. لا نثق بأي حقل قادم
@@ -4582,6 +4807,7 @@
         function applyRemoteState(remote) {
             if (!remote || typeof remote !== 'object') return;
             const prevScreen = getActiveScreen();
+            lastRemoteAt = Date.now();
             const prevResetAt = safeNum(gameState.sessionResetAt, 0, 4102444800000, 0);
             const hostHere = isHost();
             if (remote.savedAt) clockSkew = Date.now() - safeNum(remote.savedAt, 0, 4102444800000, Date.now());
@@ -4630,7 +4856,14 @@
                 // تغيير المنشئ مقبول فقط إذا كان المنشئ السابق خرج فعلاً من الغرفة
                 if (remoteHost === hostId || !ids.has(hostId)) hostId = remoteHost;
             }
-            if (gameState.hostId === myDevicePlayerId && hostId !== myDevicePlayerId && gameState.mode === 'online' && !hostClaim) {
+            const iAmLosingHost = gameState.hostId === myDevicePlayerId && hostId !== myDevicePlayerId && gameState.mode === 'online';
+            // كل الأجهزة تعرف مين خد القيادة بالاسم، إلا الجهاز اللي بيسلّم (عنده رسالة تسليم بالاسم)
+            if (!iAmLosingHost && hostId !== gameState.hostId && hostId !== myDevicePlayerId
+                && hostEpoch > safeNum(gameState.hostEpoch, 0, 1000000, 0)) {
+                const newHostPlayer = players.find(p => p.id === hostId);
+                if (newHostPlayer) showToast(`${newHostPlayer.name} خد القيادة، واللعب هيكمل معاه.`, 'info');
+            }
+            if (iAmLosingHost && !hostClaim) {
                 window.__hostYielded = true;
             }
 
@@ -4745,7 +4978,9 @@
                     : null,
                 // بداية جولة جديدة بعد انضمام لاعب: عشان كل الأجهزة تعرف وتعرض نفس الإشعار
                 sessionResetAt: safeNum(remote.sessionResetAt, 0, 4102444800000, 0),
-                sessionResetBy: safeStr(remote.sessionResetBy, 80)
+                sessionResetBy: safeStr(remote.sessionResetBy, 80),
+                // آخر كتابة اتقبلت في الغرفة: أساس لمين إشارته لسه متطبقتش
+                remoteSavedAt: safeNum(remote.savedAt, 0, 4102444800000, 0)
             };
 
             // بطاقات الغرفة بقت في مجموعة فرعية تحت الغرفة، فمفيش نسخة بتوصل مع كل بث.
@@ -4772,6 +5007,20 @@
 
             gameState = next;
 
+            // نيّة اتنفذت خلاص؟ بتتشال، عشان ما تتبعتش تاني ولا تمسح نفسها
+            (function () {
+                const stale = [];
+                if (gameState.answerRevealed) stale.push('answer', 'choice', 'skip');
+                if (gameState.phase !== 'choice') stale.push('card');
+                if (gameState.phase !== 'card') stale.push('l5050', 'extra', 'teamCard');
+                if (!gameState.pendingVerdict) stale.push('vote');
+                if (gameState.phase !== 'exhausted') stale.push('back', 'restart');
+                if (stale.length && Object.keys(gameState.myIntents || {}).length) clearIntents(stale);
+            })();
+            // المنشئ قبل الانضمام؟ خلاص مفيش داعي نكرر الطلب
+            if (pendingJoinRequest && (gameState.players || []).some(p => p.id === myDevicePlayerId)) {
+                pendingJoinRequest = null;
+            }
             // لاعب جديد دخل واللعبة كانت شغالة: إشعار لكل الأجهزة بالاسم
             if (gameState.sessionResetAt && gameState.sessionResetAt !== prevResetAt) {
                 showJoinRestartNotice(gameState.sessionResetBy || 'لاعب');
@@ -4785,12 +5034,16 @@
                     hostClaim = null;
                     lastTakeoverAt = Date.now();
                     staleStreak = 0;
-                    window.__pendingHostToast = reason === 'stale'
-                        ? 'منشئ الغرفة اختفى من دقيقتين، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.'
-                        : 'انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.';
+                    // القيادة اليدوية ليها رسالتها وقت الضغط، فما نكررهاش هنا
+                    window.__pendingHostToast = reason === 'manual' ? null
+                        : (reason === 'stale'
+                            ? 'منشئ الغرفة اختفى من دقيقة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.'
+                            : 'انقطع اتصال منشئ الغرفة، أصبحت أنت منشئ الغرفة وتقدر تكمّل اللعب.');
                     // المنشئ الجديد محتاج بطاقات الغرفة من المجموعة الفرعية قبل أول سحب
                     roomCardsLoaded = false;
                     ensureRoomCardsLoaded();
+                    // وبيبدأ يقرا إشارات اللاعبين اللي مستنية
+                    listenToSignals(gameState.roomCode);
                 } else if (hostId !== myDevicePlayerId) {
                     hostClaim = null;
                 }
@@ -4907,7 +5160,12 @@
                 hostClaim = null;
                 staleStreak = 0;
                 lastYieldAt = now;
-                hostTransitionToast('القيادة اتنقلت لجهاز تاني بعد ما وقف نبض غرفتك، خليك مكمّل معاهم عادي.', 'warning');
+                yieldedHost = true;
+                hideTakeoverBanner();
+                const newHostName = ((gameState.players || []).find(p => p.id === gameState.hostId) || {}).name;
+                hostTransitionToast(newHostName
+                    ? `القيادة بقت مع ${newHostName} بعد ما وقف نبض غرفتك. أنت لسه لاعب عادي، كمّل معاهم عادي.`
+                    : 'القيادة اتنقلت لجهاز تاني بعد ما وقف نبض غرفتك، خليك مكمّل معاهم عادي.', 'warning');
                 renderGameUI();
                 return;
             }
@@ -4920,44 +5178,53 @@
             }
 
             if (!isHost()) {
-                // لو غاب منشئ الغرفة، أول لاعب حاضر يتولى القيادة بدل ما تتجمد الغرفة
-                if (gameState.mode !== 'online' || !gameState.roomCode) { staleStreak = 0; return; }
-                if (!activePhases.includes(gameState.phase)) { staleStreak = 0; return; }
+                // فيه طلب مستني والغرفة مابتتحدثش؟ نقولها للاعب بدل ما يفضل مستني في سكوت
+                if (gameState.mode === 'online' && gameState.roomCode) {
+                    const waiting = !!(gameState.pendingAnswer || gameState.pendingChoice || gameState.pendingSkip
+                        || gameState.requestCard || gameState.request5050 || gameState.requestExtraTime
+                        || gameState.pendingTeamCard || pendingJoinRequest || gameState.backRequest || gameState.restartRequest);
+                    const quiet = Date.now() - lastRemoteAt > 15000;
+                    if (waiting && quiet && !signalStuckShown) {
+                        signalStuckShown = true;
+                        showToast('منشئ الغرفة مش مستجيب. طلبك محفوظ وهيتنفذ أول ما يرجع، أو لما حد تاني ياخد القيادة.', 'warning');
+                    }
+                    if (!waiting || !quiet) signalStuckShown = false;
+                }
+                // غياب منشئ الغرفة: الأول بنعرض «خد القيادة» لكل الأجهزة، وبعد ٦٠ ثانية بنحوّل لوحدنا
+                if (gameState.mode !== 'online' || !gameState.roomCode) { staleStreak = 0; hostGoneSince = 0; hideTakeoverBanner(); return; }
+                if (!activePhases.includes(gameState.phase)) { staleStreak = 0; hostGoneSince = 0; hideTakeoverBanner(); return; }
                 const me = (gameState.players || []).find(p => p.id === myDevicePlayerId);
-                if (!me) { staleStreak = 0; return; }
-                // محاولة لسه مستنية تأكيد؟ ما نعملش محاولة تانية وراها
-                if (hostClaim && now - hostClaim.at < 8000) return;
-                // بعد التسليم أو الاستلام بنستنى شوية قبل أي محاولة جديدة
-                if (now - lastYieldAt < 10000) { staleStreak = 0; return; }
-                if (now - lastTakeoverAt < 15000) { staleStreak = 0; return; }
-                const hostGone = !(gameState.players || []).some(p => p.id === gameState.hostId);
-                const firstPresent = (gameState.players || []).filter(p => p.id !== gameState.hostId && (p.missed || 0) < 2)[0];
-                const stalled = gameState.phase === 'card'
-                    ? (gameState.cardDeadline && now - clockSkew > gameState.cardDeadline + 25000)
-                    : (gameState.choiceDeadline && now - clockSkew > gameState.choiceDeadline + 25000);
-                // نبض المنشئ: لو وقف دقيقتين، أول لاعب حاضر بياخد المنشئية
+                if (!me) { staleStreak = 0; hostGoneSince = 0; hideTakeoverBanner(); return; }
                 const beat = safeNum(gameState.hostBeatAt, 0, 4102444800000, 0);
                 const beatAge = beat > 0 ? (now - beat) : Infinity;
-                const beatStale = beatAge > 120000;
-                // «الغرفة واقفة» مش سبب كفاية لو المنشئ لسه بيبعت نبضه
-                const hostQuiet = beatAge > 20000;
-                const claimable = (hostGone || beatStale || (stalled && hostQuiet))
-                    && firstPresent && firstPresent.id === myDevicePlayerId;
-                if (!claimable) { staleStreak = 0; return; }
+                const hostPresent = (gameState.players || []).some(p => p.id === gameState.hostId);
+                if (hostPresent) hostGoneSince = 0;
+                else if (!hostGoneSince) hostGoneSince = now;
+                const hostGone = !hostPresent && hostGoneSince > 0 && (now - hostGoneSince) > 6000;
+                // العرض: ٢٠ ثانية سكوت من نبض المنشئ، أو إنه خرج من الغرفة فعلاً
+                const canOffer = !hostClaim && (now - lastYieldAt > 8000) && (now - lastTakeoverAt > 8000)
+                    && (beatAge > 20000 || hostGone);
+                updateTakeoverOffer(canOffer);
+                if (!canOffer) { staleStreak = 0; return; }
+                // التحويل التلقائي: ٦٠ ثانية كاملة من غير ما حد يضغط، والأول في ترتيب الغرفة
+                // اللي حاضر ومش غايب هو اللي بياخدها. مفيش حد حاضر = الغرفة تفضل واقفة.
+                if (!(beatAge > 60000)) { staleStreak = 0; return; }
+                // منشئ سلّم القيادة قبل كده ما يرجعهاش لنفسه لوحده، لو عايزها يضغط الزرار
+                if (yieldedHost) { staleStreak = 0; return; }
+                const firstPresent = (gameState.players || [])
+                    .filter(p => p.id !== gameState.hostId && !p.away && (p.missed || 0) < 2)[0];
+                if (!firstPresent || firstPresent.id !== myDevicePlayerId) { staleStreak = 0; return; }
                 // لازم الحالة تفضل ثانيتين ورا بعض قبل ما نطالب بالقيادة
                 staleStreak++;
                 if (staleStreak < 2) return;
-                gameState.hostId = myDevicePlayerId;
-                gameState.hostEpoch = safeNum(gameState.hostEpoch, 0, 1000000, 0) + 1;
-                gameState.hostBeatAt = now;
-                hostClaim = { epoch: gameState.hostEpoch, at: now, reason: (beatStale && !hostGone) ? 'stale' : 'gone' };
-                staleStreak = 0;
-                await persistState(true);
-                renderGameUI();
+                await becomeHost(hostPresent ? 'stale' : 'gone', now);
                 return;
             }
 
-            // نبض المنشئ كل ١٠ ثواني، والغياب دقيقتين بينقل المنشئية لأول لاعب حاضر
+            // المنشئ نفسه مايشوفش زرار القيادة
+            hideTakeoverBanner();
+
+            // نبض المنشئ كل ١٠ ثواني، و٦٠ ثانية غياب بتنقل المنشئية لأول لاعب حاضر
             if (gameState.mode === 'online' && gameState.roomCode) {
                 if (!gameState.hostBeatAt || now - gameState.hostBeatAt > 10000) {
                     gameState.hostBeatAt = now;
@@ -5540,6 +5807,71 @@
             window.showToast(message, type);
         }
 
+        // ===== استلام القيادة: نفس المسار للزرار اليدوي وللتحويل التلقائي =====
+        // الاتنين بيكتبوا نفس حقول القيادة (hostId/hostEpoch/hostBeatAt) وبيقرأوا إشارات
+        // اللاعبين المستنية بنفس الطريقة، فالإجابة أو التصويت اللي كان في الطريق بيتحسب.
+        async function becomeHost(reason, at) {
+            const now = at || Date.now();
+            gameState.hostId = myDevicePlayerId;
+            gameState.hostEpoch = safeNum(gameState.hostEpoch, 0, 1000000, 0) + 1;
+            gameState.hostBeatAt = now;
+            hostClaim = { epoch: gameState.hostEpoch, at: now, reason: reason };
+            staleStreak = 0;
+            hideTakeoverBanner();
+            // استلام القيادة هو الكتابة الوحيدة اللي مش المنشئ بيعملها على مستند الغرفة،
+            // وبيكتب حقول القيادة بس (القواعد الحالية بتسمح للأعضاء بالكتابة أصلاً)
+            try {
+                if (isFirebaseReady && db && updateDoc) {
+                    // بلا savedAt: الكتابة دي مش تحديث حالة، فما تغيرش أساس الإشارات
+                    await updateDoc(roomDocRef(gameState.roomCode), {
+                        hostId: myDevicePlayerId,
+                        hostEpoch: gameState.hostEpoch,
+                        hostBeatAt: now
+                    });
+                }
+            } catch (err) { cloudWriteFailed(err); }
+            // المنشئ الجديد محتاج بطاقات الغرفة، وبيبدأ يقرا إشارات اللاعبين اللي مستنية
+            roomCardsLoaded = false;
+            ensureRoomCardsLoaded();
+            listenToSignals(gameState.roomCode);
+            renderGameUI();
+            if (reason === 'manual') {
+                showToast('خدت القيادة. اللعب هيكمل من مكانه، وأي إجابة أو تصويت كان مستني هيتحسب.', 'success');
+            }
+            return true;
+        }
+
+        // زرار «خد القيادة»: أول واحد يضغط بياخدها، ورقم الجلسة (hostEpoch) هو اللي
+        // يفصل لو اتنين ضغطوا في نفس اللحظة، والتاني بيتشال طلبه من غير رسالة متضادة
+        window.claimHostNow = () => {
+            try {
+                if (isHost()) return false;
+                if (gameState.mode !== 'online' || !gameState.roomCode) return false;
+                if (hostClaim && Date.now() - hostClaim.at < 8000) return false;
+                becomeHost('manual');
+                return true;
+            } catch (e) { return false; }
+        };
+
+        // إشعار القيادة: رسالة واضحة + زرار، مش توست بيختفي
+        function updateTakeoverOffer(show) {
+            const existing = document.getElementById('takeover-banner');
+            if (!show) { if (existing) existing.remove(); return; }
+            if (existing) return;
+            const bar = document.createElement('div');
+            bar.id = 'takeover-banner';
+            bar.setAttribute('style', 'position:fixed;left:50%;transform:translateX(-50%);bottom:14px;z-index:70;width:92%;max-width:430px;background:#1e1b4b;border:1px solid #6366f1;border-radius:18px;padding:12px 14px;box-shadow:0 10px 30px rgba(0,0,0,.45);color:#eef2ff;font-family:inherit;');
+            bar.innerHTML = '<div style="font-size:13px;font-weight:700;line-height:1.7;text-align:center">اتقطع الاتصال بمنشئ الغرفة، واللعب واقف مستني. تقدر تكمّل أنت والباقي من غير ما نبدأ من الأول، وأي إجابة أو تصويت كان في الطريق هيتحسب.</div>'
+                + '<button id="takeover-btn" style="margin-top:10px;width:100%;padding:11px 14px;border-radius:14px;border:0;background:#6366f1;color:#fff;font-size:14px;font-weight:800">خد القيادة</button>';
+            document.body.appendChild(bar);
+            const btn = bar.querySelector('#takeover-btn');
+            if (btn) btn.onclick = () => { window.claimHostNow(); };
+        }
+        function hideTakeoverBanner() {
+            const existing = document.getElementById('takeover-banner');
+            if (existing) existing.remove();
+        }
+
         window.openModal = (titleHtml, bodyHtml, footerHtml = '') => {
             document.getElementById('modal-title').innerHTML = titleHtml;
             document.getElementById('modal-body').innerHTML = bodyHtml;
@@ -6110,14 +6442,9 @@
                 ? 'آخر جلسة في الغرفة دي كانت ' + humanizeAgo(lastAt)
                 : '';
 
-            // لاعب جديد دخل واللعبة شغالة؟ الجلسة تبدأ من الأول للكل. اللي بيرجع لمقعده مايعملش ريستارت.
-            const runningPhases = ['wheel', 'choice', 'team_author', 'card', 'handoff', 'exhausted'];
-            const joiningMidGame = isNewSeat && runningPhases.includes(gameState.phase);
-            let myResetAt = 0;
-            if (joiningMidGame) {
-                myResetAt = applyJoinRestart(playerObj.name);
-                showJoinRestartNotice(gameState.sessionResetBy);
-            }
+            // المقعد الجديد بيتقبل من المنشئ: الجهاز الداخل بيكتب إشارة «عايز أدخل» بس،
+            // والمنشئ هو اللي بيضيف المقعد للغرفة (والريستارت لو اللعبة شغالة بيعمله هو كمان).
+            pendingJoinRequest = isNewSeat ? { at: Date.now(), name, token: myTok } : null;
 
             setupOnlineLobbyUI(code);
             if (gameState.phase && gameState.phase !== 'lobby') {
@@ -6134,20 +6461,8 @@
             // بطاقات الغرفة بتيجي من المجموعة الفرعية، مش من مستند الغرفة
             roomCardsLoaded = false;
             if (isHost()) ensureRoomCardsLoaded();
-            // لو كتابة قديمة من جهاز تاني وصلت بعد الريسِت، بنثبته مرة تانية
-            if (joiningMidGame && myResetAt) {
-                setTimeout(async () => {
-                    try {
-                        if (!isFirebaseReady || !db || !getDoc) return;
-                        const snap = await getDoc(roomDocRef(code));
-                        const remote = snap && snap.exists() ? snap.data() : null;
-                        const remoteAt = safeNum(remote && remote.sessionResetAt, 0, 4102444800000, 0);
-                        if (remoteAt < myResetAt) {
-                            myResetAt = applyJoinRestart(playerObj.name);
-                            await persistState(true);
-                        }
-                    } catch (e) { /* ignore */ }
-                }, 1000);
+            if (isNewSeat) {
+                showToast('بنبلغ منشئ الغرفة عشان يفتح لك مكان. استنى ثانية.', 'info');
             }
         });
 
@@ -6907,6 +7222,7 @@
                 renderGameUI();
             } else {
                 gameState.requestCard = { type, byId: myDevicePlayerId, at: Date.now() };
+                setIntent('card', { type, skip: false, at: gameState.requestCard.at });
                 await persistState(true);
                 showToast('تم اختيار نوع البطاقة، جاري سحبها...', 'info');
                 renderGameUI();
@@ -7099,6 +7415,7 @@
                 adoptTeamCard(newCard);
             } else {
                 gameState.pendingTeamCard = newCard;
+                setIntent('teamCard', cardDocPayload(newCard));
             }
 
             await persistState(true);
@@ -7195,13 +7512,10 @@
         }
 
         // رجوع صاحب الدور لنفس شاشة اختيار نوع البطاقة، بنفس الفلتر وبلا أي خصم في النقاط أو الدور
-        window.backToChoiceFromExhausted = guard('backToChoiceFromExhausted', async () => {
+        // شاشة «خلصت البطاقات»: صاحب الدور بيطلب، والمنشئ هو اللي بينفذ
+        function applyBackToChoiceFor(playerId) {
             const ex = gameState.exhausted;
-            if (!ex) return;
-            if (gameState.mode === 'online' && ex.playerId !== myDevicePlayerId) {
-                showToast('الاختيار ده لصاحب الدور بس', 'warning');
-                return;
-            }
+            if (!ex || ex.playerId !== playerId) return false;
             gameState.exhausted = null;
             gameState.addPromptBaseline = customCardCount();
             gameState.phase = 'choice';
@@ -7210,6 +7524,45 @@
             gameState.requestCard = null;
             gameState.pendingTeamCard = null;
             gameState.choiceDeadline = Date.now() + 30000;
+            return true;
+        }
+
+        function applyRestartDeckFor(playerId) {
+            const ex = gameState.exhausted;
+            if (!ex || ex.playerId !== playerId) return false;
+            gameState.restartIds = Array.from(new Set([...(gameState.restartIds || []), playerId]));
+            gameState.exhausted = null;
+            gameState.addPromptBaseline = customCardCount();
+            // لو مفيش بطاقة متاحة في نطاق الغرفة (أقسام الأسئلة + التحديات)، نرجّع نطاقه من الأول
+            const pools = [...questionPoolForFilter(), ...(gameState.customChallenges || []), ...BUILTIN_CHALLENGES];
+            const used = new Set(gameState.usedCardIds);
+            if (pools.length && !pools.some(c => !used.has(c.id))) {
+                const inScope = new Set(pools.map(c => c.id));
+                gameState.usedCardIds = (gameState.usedCardIds || []).filter(id => !inScope.has(id));
+                gameState.deckResetNotice = Date.now();
+                lastDeckNotice = gameState.deckResetNotice;
+                notifyDeckReset();
+            }
+            gameState.phase = 'choice';
+            gameState.choiceDeadline = Date.now() + 30000;
+            return true;
+        }
+
+        window.backToChoiceFromExhausted = guard('backToChoiceFromExhausted', async () => {
+            const ex = gameState.exhausted;
+            if (!ex) return;
+            if (gameState.mode === 'online' && ex.playerId !== myDevicePlayerId) {
+                showToast('الاختيار ده لصاحب الدور بس', 'warning');
+                return;
+            }
+            if (gameState.mode === 'online' && !isHost()) {
+                gameState.backRequest = Date.now();
+                setIntent('back', { at: gameState.backRequest });
+                await persistState(true);
+                showToast('بطلب من منشئ الغرفة يرجّعك لاختيار البطاقة…', 'info');
+                return;
+            }
+            applyBackToChoiceFor(ex.playerId);
             await persistState(true);
             renderGameUI();
             showToast(questionFilterIsActive()
@@ -7224,24 +7577,14 @@
                 showToast('الاختيار ده لصاحب الدور بس', 'warning');
                 return;
             }
-            const target = ex.playerId;
-            gameState.restartIds = Array.from(new Set([...(gameState.restartIds || []), target]));
-            gameState.exhausted = null;
-            gameState.addPromptBaseline = customCardCount();
-
-            // لو مفيش بطاقة متاحة في نطاق الغرفة (أقسام الأسئلة + التحديات)، نرجّع نطاقه من الأول
-            const pools = [...questionPoolForFilter(), ...(gameState.customChallenges || []), ...BUILTIN_CHALLENGES];
-            const used = new Set(gameState.usedCardIds);
-            if (pools.length && !pools.some(c => !used.has(c.id))) {
-                const inScope = new Set(pools.map(c => c.id));
-                gameState.usedCardIds = (gameState.usedCardIds || []).filter(id => !inScope.has(id));
-                gameState.deckResetNotice = Date.now();
-                lastDeckNotice = gameState.deckResetNotice;
-                notifyDeckReset();
+            if (gameState.mode === 'online' && !isHost()) {
+                gameState.restartRequest = Date.now();
+                setIntent('restart', { at: gameState.restartRequest });
+                await persistState(true);
+                showToast('بطلب من منشئ الغرفة يبدأ ليك المخزون من الأول…', 'info');
+                return;
             }
-
-            gameState.phase = 'choice';
-            gameState.choiceDeadline = Date.now() + 30000;
+            applyRestartDeckFor(ex.playerId);
             await persistState(true);
             renderGameUI();
             showToast('تمام، هتكمّل من الأول عندك بس. باقي اللاعبين زي ما هم.', 'success');
@@ -7444,7 +7787,9 @@
                 optionsGrid.classList.remove('grid');
                 remoteArea.classList.remove('hidden');
 
-                const waiting = gameState.pendingVerdict || gameState.pendingAnswer || gameState.pendingSkip || gameState.pendingChoice;
+                const it0 = gameState.myIntents || {};
+                const waiting = gameState.pendingVerdict || gameState.pendingAnswer || gameState.pendingSkip || gameState.pendingChoice
+                    || it0.answer || it0.choice || it0.skip;
                 if (myTurn && !gameState.answerRevealed && !waiting) activeInputBox.classList.remove('hidden');
                 else activeInputBox.classList.add('hidden');
 
@@ -7646,6 +7991,7 @@
                 renderActiveCard();
             } else {
                 gameState.pendingChoice = { opt: selectedOpt, byId: gameState.currentPlayerId, at: Date.now() };
+                setIntent('choice', { opt: selectedOpt, at: gameState.pendingChoice.at });
                 await persistState(true);
                 renderActiveCard();
             }
@@ -7760,6 +8106,7 @@
                 }
                 if (rule && rule.type === 'exact') {
                     gameState.pendingAnswer = { text, byId: gameState.currentPlayerId, at: Date.now() };
+                    setIntent('answer', { text, at: gameState.pendingAnswer.at });
                 } else if (gameState.players.length < 2) {
                     // لاعب واحد: المدقق الآلي هو الحكم، بلا تحكيم ذاتي
                     gameState.submittedResponse = text;
@@ -7774,6 +8121,7 @@
                     gameState.pendingVerdict = { text, byId: gameState.currentPlayerId, at: Date.now(), deadline: until };
                     gameState.verdictDeadline = until;
                     gameState.verdictVotes = {};
+                    setIntent('answer', { text, at: gameState.pendingVerdict.at });
                 }
                 gameState.submittedResponse = text;
                 inputEl.value = '';
@@ -7785,6 +8133,7 @@
                 }
             } else {
                 gameState.pendingSkip = { byId: gameState.currentPlayerId, at: Date.now() };
+                setIntent('skip', { at: gameState.pendingSkip.at });
                 stopCardTimer();
                 await persistState(true);
                 renderActiveCard();
@@ -7819,12 +8168,12 @@
                 return;
             }
             gameState.verdictVotes = { ...(gameState.verdictVotes || {}), [voter]: accept ? 'yes' : 'no' };
-            // الكتابة على السحابة بمفتاح اللاعب بس، عشان صوتين في نفس اللحظة ما يمسحوش بعض
-            if (gameState.mode === 'online' && gameState.roomCode && isFirebaseReady && db && auth && auth.currentUser && updateDoc) {
-                updateDoc(roomDocRef(gameState.roomCode), { ['verdictVotes.' + voter]: accept ? 'yes' : 'no' }).catch(err => cloudWriteFailed(err));
-            } else {
-                await persistState(true);
+            // الصوت بيروح في إشارة اللاعب، والمنشئ هو اللي بيجمعه في الغرفة
+            if (voter === myDevicePlayerId) {
+                gameState.verdictVote = { accept: !!accept, byId: voter, at: Date.now() };
+                setIntent('vote', { accept: !!accept, at: gameState.verdictVote.at });
             }
+            await persistState(true);
             renderActiveCard();
             if (gameState.mode === 'local' && await maybeFinalizeVote()) {
                 await persistState(true);
@@ -7858,6 +8207,7 @@
                     renderActiveCard();
                 } else {
                     gameState.request5050 = { byId: myDevicePlayerId, at: Date.now() };
+                    setIntent('l5050', { at: gameState.request5050.at });
                     await persistState(true);
                     showToast('جاري حذف إجابتين...', 'info');
                 }
@@ -7870,6 +8220,7 @@
                     renderActiveCard();
                 } else {
                     gameState.requestCard = { type: gameState.currentCard.cardType, skip: true, byId: myDevicePlayerId, at: Date.now() };
+                    setIntent('card', { type: gameState.currentCard.cardType, skip: true, at: gameState.requestCard.at });
                     await persistState(true);
                     showToast('جاري تبديل البطاقة...', 'info');
                 }
@@ -7906,6 +8257,7 @@
             } else {
                 if (gameState.requestExtraTime) return;
                 gameState.requestExtraTime = { byId: myDevicePlayerId, at: Date.now() };
+                setIntent('extra', { at: gameState.requestExtraTime.at });
                 await persistState(true);
                 showToast('جاري إضافة ١٥ ثانية…', 'info');
                 renderActiveCard();
