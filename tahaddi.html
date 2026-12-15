@@ -4935,6 +4935,8 @@
         let clockSkew = 0;
         let lastDeckNotice = 0;
         let lastRemoteAt = Date.now();
+        let lastRestartRoom = '';
+        let lastRestartAt = 0;
         let signalStuckShown = false;
         let hostQuietShown = false;
         let lastSuggestionNoticeAt = 0;
@@ -5123,7 +5125,7 @@
             if (!remote || typeof remote !== 'object') return;
             const prevScreen = getActiveScreen();
             lastRemoteAt = Date.now();
-            const prevResetAt = safeNum(gameState.sessionResetAt, 0, 4102444800000, 0);
+            const prevPhase = gameState.phase;
             const hostHere = isHost();
             if (remote.savedAt) clockSkew = Date.now() - safeNum(remote.savedAt, 0, 4102444800000, Date.now());
 
@@ -5299,6 +5301,7 @@
                 // بداية جولة جديدة بعد انضمام لاعب: عشان كل الأجهزة تعرف وتعرض نفس الإشعار
                 sessionResetAt: safeNum(remote.sessionResetAt, 0, 4102444800000, 0),
                 sessionResetBy: safeStr(remote.sessionResetBy, 80),
+                sessionResetKind: remote.sessionResetKind === 'host' ? 'host' : 'join',
                 // آخر كتابة اتقبلت في الغرفة: أساس لمين إشارته لسه متطبقتش
                 remoteSavedAt: safeNum(remote.savedAt, 0, 4102444800000, 0)
             };
@@ -5357,9 +5360,19 @@
             if (pendingJoinRequest && (gameState.players || []).some(p => p.id === myDevicePlayerId && (!pendingJoinRequest.resume || !p.away))) {
                 pendingJoinRequest = null;
             }
-            // لاعب جديد دخل واللعبة كانت شغالة: إشعار لكل الأجهزة بالاسم
-            if (gameState.sessionResetAt && gameState.sessionResetAt !== prevResetAt) {
-                showJoinRestartNotice(gameState.sessionResetBy || 'لاعب');
+            // فتح الترتيب أثناء اللعب اختيار محلي، لكن بدء جولة جديدة بينقل كل الأجهزة.
+            if (lastRestartRoom !== gameState.roomCode) {
+                lastRestartRoom = gameState.roomCode;
+                lastRestartAt = 0;
+            }
+            const restarted = gameState.sessionResetAt > lastRestartAt;
+            if (restarted) {
+                lastRestartAt = gameState.sessionResetAt;
+                stopCardTimer();
+                gameState.myIntents = {};
+                lastTurnKey = '';
+                if (prevScreen !== 'home') closeModal();
+                if (gameState.phase !== 'wheel') showToast(roomRestartText(false), 'info');
             }
             // G7: صاحب الاقتراح كان مايعرفش إذا اتقبل ولا اترفض
             (function () {
@@ -5435,7 +5448,7 @@
             if (gameState.phase === 'lobby') {
                 if (prevScreen !== 'lobby' && prevScreen !== 'home') showScreen('lobby');
             } else if (['wheel', 'choice', 'team_author', 'card', 'handoff', 'exhausted'].includes(gameState.phase)) {
-                if (prevScreen !== 'game' && prevScreen !== 'leaderboard') {
+                if (prevScreen !== 'game' && (prevScreen !== 'leaderboard' || restarted || prevPhase === 'finished')) {
                     showScreen('game');
                 } else if (prevScreen === 'game') {
                     renderGameUI();
@@ -6098,8 +6111,7 @@
             gameState.exhausted = null;
             gameState.restartIds = [];
             gameState.addPromptBaseline = 0;
-            gameState.sessionResetAt = 0;
-            gameState.sessionResetBy = '';
+            markHostRestart();
             gameState.teamAuthorId = null;
             gameState.teamAuthorName = null;
             gameState.aimedSession = Date.now();
@@ -6110,7 +6122,7 @@
             showScreen('lobby');
             setupOnlineLobbyUI(gameState.roomCode);
             renderGameUI();
-            showToast('بدأت جلسة جديدة في نفس الغرفة', 'success');
+            if (gameState.mode !== 'online') showToast('بدأت جلسة جديدة', 'success');
         });
 
         let leavingRoom = false;
@@ -6721,7 +6733,7 @@
             const now = Date.now();
             const prevAt = safeNum(gameState.sessionResetAt, 0, 4102444800000, 0);
             let names = newcomerName;
-            if (gameState.sessionResetBy && prevAt && (now - prevAt) < 6000 && !gameState.sessionResetBy.includes(newcomerName)) {
+            if (gameState.sessionResetKind !== 'host' && gameState.sessionResetBy && prevAt && (now - prevAt) < 6000 && !gameState.sessionResetBy.includes(newcomerName)) {
                 names = gameState.sessionResetBy + ' و ' + newcomerName;
             }
 
@@ -6782,16 +6794,26 @@
             }
             gameState.sessionStartedAt = now;
             gameState.hostBeatAt = now;
-            gameState.sessionResetAt = now;
+            gameState.sessionResetAt = Math.max(now, prevAt + 1);
             gameState.sessionResetBy = names;
+            gameState.sessionResetKind = 'join';
             gameState.isSpinning = false;
             return now;
         }
 
-        function showJoinRestartNotice(names) {
-            const who = names || 'لاعب';
+        function markHostRestart() {
+            gameState.sessionResetAt = gameState.mode === 'online' && gameState.roomCode
+                ? Math.max(Date.now(), (gameState.sessionResetAt || 0) + 1) : 0;
+            gameState.sessionResetBy = '';
+            gameState.sessionResetKind = 'host';
+            gameState.myIntents = {};
+        }
+
+        function roomRestartText(banner) {
+            if (gameState.sessionResetKind === 'host') return 'المنشئ بدأ جولة جديدة. النقاط اتصفّرت، واللعب بيبدأ من الأول.';
+            const who = gameState.sessionResetBy || 'لاعب';
             const verb = who.includes(' و ') ? 'انضموا' : 'انضم';
-            showToast(`${who} ${verb} للغرفة، فبنبدأ الجولة من الأول والنقاط اتصفّرت.`, 'info');
+            return `${who} ${verb} للغرفة، فبنبدأ الجولة من الأول. النقاط اتصفّرت${banner ? '، والبطاقات اللي اتلعبت فضلت متلعبة' : ''}.`;
         }
 
         window.joinOnlineRoom = guard('joinOnlineRoom', async () => {
@@ -7379,8 +7401,6 @@
             gameState.exhausted = null;
             gameState.restartIds = [];
             gameState.addPromptBaseline = 0;
-            gameState.sessionResetAt = 0;
-            gameState.sessionResetBy = '';
 
             gameState.players.forEach(p => {
                 p.score = 0;
@@ -7435,16 +7455,11 @@
 
         function renderGameUI() {
             updateHeaderBadges();
-            // إشعار بدء الجولة من الأول بعد انضمام لاعب: بيفضل ظاهر لحد ما العجلة تلف
             const sessionNoticeEl = document.getElementById('session-notice');
             if (sessionNoticeEl) {
-                const showSessionNotice = !!gameState.sessionResetBy && gameState.phase === 'wheel';
+                const showSessionNotice = !!gameState.sessionResetAt && gameState.phase === 'wheel';
                 sessionNoticeEl.classList.toggle('hidden', !showSessionNotice);
-                if (showSessionNotice) {
-                    const who = gameState.sessionResetBy;
-                    const verb = who.includes(' و ') ? 'انضموا' : 'انضم';
-                    sessionNoticeEl.innerText = `🔁 ${who} ${verb} للغرفة، فبنبدأ الجولة من الأول. النقاط اتصفّرت، والبطاقات اللي اتلعبت فضلت متلعبة.`;
-                }
+                if (showSessionNotice) sessionNoticeEl.innerText = roomRestartText(true);
             }
             const cfg = getLevelPointsConfig(gameState.level);
             const lvlBadge = document.getElementById('level-badge');
@@ -9337,8 +9352,17 @@
             gameState.totalRoundsPlayed = 0;
             gameState.submittedResponse = null;
             gameState.autoResultData = null;
-            gameState.sessionResetAt = 0;
-            gameState.sessionResetBy = '';
+            stopCardTimer();
+            markHostRestart();
+            Object.assign(gameState, {
+                currentCard: null, cardDeadline: null, choiceDeadline: null, graceUntil: null,
+                pendingVerdict: null, verdictDeadline: null, verdictVotes: {}, verdictVote: null,
+                pendingAnswer: null, pendingChoice: null, pendingSkip: null, pendingTeamCard: null,
+                requestCard: null, request5050: null, requestExtraTime: null, extraTimeNotice: null,
+                teamAuthorId: null, teamAuthorName: null, exhausted: null, resultAt: null,
+                answerRevealed: false, hintRevealed: false, eliminatedOptions: [],
+                currentPlayerId: null, currentPlayerIndex: 0, isSpinning: false, sessionEndedAt: null
+            });
 
             gameState.players.forEach(p => {
                 p.score = 0;
@@ -9351,6 +9375,7 @@
                 gameState.currentPlayerIndex = 0;
                 gameState.currentPlayerId = gameState.players[0].id;
                 gameState.phase = 'choice';
+                gameState.choiceDeadline = Date.now() + 30000;
             } else {
                 gameState.wheelSpunForStart = false;
                 gameState.phase = 'wheel';
