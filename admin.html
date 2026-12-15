@@ -1276,7 +1276,17 @@
         async function purgeRoomChildren(code) {
             const signals = await purgeRoomPart(code, 'signals');
             const cards = await purgeRoomPart(code, 'cards');
-            return { signals, cards };
+            // مسح كامل = القايمتين اتقروا وكل عنصر اتمسح. أي حاجة تانية تبقى مسح جزئي.
+            return { signals, cards, complete: signals.listed && cards.listed && !signals.failed && !cards.failed };
+        }
+
+        function cleanupWarning(result) {
+            const notes = [];
+            if (!result.cards.listed) notes.push('قائمة البطاقات ماتقرتش');
+            else if (result.cards.failed) notes.push(cardsText(result.cards.failed) + ' مامسحتش');
+            if (!result.signals.listed) notes.push('قائمة الإشارات ماتقرتش');
+            else if (result.signals.failed) notes.push(signalsText(result.signals.failed) + ' مامسحتش');
+            return notes.join('، ');
         }
 
         window.deleteRoom = async (btn) => {
@@ -1293,6 +1303,11 @@
                     await new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS));
                 } catch (e) { /* العلامة فشلت: بنمسح عادي واللاعب هيشوف رسالة الإغلاق القصيرة */ }
                 const children = await purgeRoomChildren(code);
+                if (!children.complete) {
+                    toast('المسح مش كامل: ' + cleanupWarning(children) + '. الغرفة لسه في القائمة عشان تعيد المحاولة.', 'err');
+                    await refreshAll();
+                    return;
+                }
                 await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, code));
                 toast('اتمسحت الغرفة ' + code + '، و' + signalsText(children.signals.removed) + '، و' + cardsText(children.cards.removed) +
                     (children.signals.failed ? ' (' + signalsText(children.signals.failed) + ' مامسحتش)' : '') +
@@ -1345,7 +1360,7 @@
             }
             if (marked) await new Promise(resolve => setTimeout(resolve, CLOSE_WAIT_MS));
             confirmBtn.textContent = 'بيمسح...';
-            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0, cardsGone = 0, cardsFailed = 0;
+            let done = 0, failed = 0, partial = 0, signalsGone = 0, signalsFailed = 0, cardsGone = 0, cardsFailed = 0;
             for (const room of rooms.slice()) {
                 try {
                     const children = await purgeRoomChildren(room.__code);
@@ -1353,6 +1368,11 @@
                     signalsFailed += children.signals.failed;
                     cardsGone += children.cards.removed;
                     cardsFailed += children.cards.failed;
+                    if (!children.complete) {
+                        // البطاقات اللي ما اتمسحتش لسه معروضة في القائمة، والغرفة نفسها بتفضل عشان المحاولة تاني
+                        partial++;
+                        continue;
+                    }
                     await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, room.__code));
                     done++;
                 } catch (e) {
@@ -1368,11 +1388,13 @@
                 '، و' + signalsText(signalsGone) + '، و' + cardsText(cardsGone) +
                 (failed ? ' (' + roomsText(failed) + ' مامسحتش)' : '') +
                 (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : '') +
-                (cardsFailed ? ' (' + cardsText(cardsFailed) + ' مامسحتش)' : '') + ' — ' + when;
+                (cardsFailed ? ' (' + cardsText(cardsFailed) + ' مامسحتش)' : '') +
+                (partial ? '، وفي ' + roomsText(partial) + ' المسح ما كملش فسايبينهم للمحاولة تاني' : '') + ' — ' + when;
             toast((failed ? 'اتمسحت ' + roomsText(done) + ' من ' + roomsText(total) + '، و' + roomsText(failed) + ' مامسحتش'
                 : 'اتمسحت ' + roomsText(done)) + '، و' + signalsText(signalsGone) + '، و' + cardsText(cardsGone) +
                 (signalsFailed ? ' (' + signalsText(signalsFailed) + ' مامسحتش)' : '') +
-                (cardsFailed ? ' (' + cardsText(cardsFailed) + ' مامسحتش)' : ''), failed || signalsFailed || cardsFailed ? 'err' : 'ok');
+                (cardsFailed ? ' (' + cardsText(cardsFailed) + ' مامسحتش)' : '') +
+                (partial ? '، وفي ' + roomsText(partial) + ' محتاجة محاولة تانية' : ''), failed || partial || signalsFailed || cardsFailed ? 'err' : 'ok');
             await refreshAll();
         };
 
@@ -1393,7 +1415,7 @@
                 return;
             }
             const { doc, deleteDoc } = window.__fb;
-            let done = 0, failed = 0, signalsGone = 0, signalsFailed = 0, cardsGone = 0, cardsFailed = 0;
+            let done = 0, failed = 0, partial = 0, signalsGone = 0, signalsFailed = 0, cardsGone = 0, cardsFailed = 0;
             for (const room of stale) {
                 try {
                     const children = await purgeRoomChildren(room.__code);
@@ -1401,6 +1423,11 @@
                     signalsFailed += children.signals.failed;
                     cardsGone += children.cards.removed;
                     cardsFailed += children.cards.failed;
+                    if (!children.complete) {
+                        // البطاقات اللي ما اتمسحتش لسه معروضة في القائمة، والغرفة نفسها بتفضل عشان المحاولة تاني
+                        partial++;
+                        continue;
+                    }
                     await deleteDoc(doc(firestore, ...ROOMS_COLLECTION, room.__code));
                     done++;
                 } catch (e) {
@@ -1411,7 +1438,8 @@
                 (failed ? '، و' + roomsText(failed) + ' مامسحتش' : '') +
                 (signalsFailed ? '، و' + signalsText(signalsFailed) + ' مامسحتش' : '') +
                 (cardsFailed ? '، و' + cardsText(cardsFailed) + ' مامسحتش' : '') +
-                (unknown ? '، و' + roomsText(unknown) + ' مش قادرين نقرا وقتها' : ''), failed || signalsFailed || cardsFailed ? 'err' : 'ok');
+                (unknown ? '، و' + roomsText(unknown) + ' مش قادرين نقرا وقتها' : '') +
+                (partial ? '، وفي ' + roomsText(partial) + ' محتاجة محاولة تانية' : ''), failed || partial || signalsFailed || cardsFailed ? 'err' : 'ok');
             if (done) await refreshAll();
             else renderRooms();
         }
@@ -1432,8 +1460,13 @@
                     const room = await tx.get(roomRef);
                     if (!card.exists()) return room.data()?.cardIndex;
                     tx.delete(cardRef);
-                    const index = room.data()?.cardIndex;
-                    if (!room.exists() || cardCount({ cardIndex: index }) === null) return undefined;
+                    const roomData = room.exists() ? room.data() : {};
+                    const index = roomData?.cardIndex;
+                    const activeGone = roomData?.currentCard && roomData.currentCard.id === cardId ? { removedTurnCard: cardId } : {};
+                    if (!room.exists() || cardCount({ cardIndex: index }) === null) {
+                        if (room.exists() && activeGone.removedTurnCard) tx.update(roomRef, activeGone);
+                        return undefined;
+                    }
                     const byAuthor = { ...index.byAuthor };
                     const authorId = card.data().authorId;
                     if (Object.prototype.hasOwnProperty.call(byAuthor, authorId)) {
@@ -1441,7 +1474,7 @@
                         else delete byAuthor[authorId];
                     }
                     const next = { ...index, total: Math.max(0, index.total - 1), byAuthor };
-                    tx.update(roomRef, { cardIndex: next });
+                    tx.update(roomRef, { cardIndex: next, ...activeGone });
                     return next;
                 });
                 const room = rooms.find(r => r.__code === code);
