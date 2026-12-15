@@ -79,6 +79,7 @@
             <div class="grid grid-cols-3 gap-1.5">
                 <button data-tab="rooms" onclick="switchTab('rooms')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">الغرف</button>
                 <button data-tab="cards" onclick="switchTab('cards')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">بطاقات اللاعبين</button>
+                <button data-tab="players" onclick="switchTab('players')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">اللاعبين</button>
                 <button data-tab="bank" onclick="switchTab('bank')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">البنك</button>
                 <button data-tab="words" onclick="switchTab('words')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">كلمات ممنوعة</button>
                 <button data-tab="feedback" onclick="switchTab('feedback')" class="tab-btn chip rounded-xl px-1 py-2.5 text-[11px] font-black border border-[#2A3550]">تقييم البطاقات</button>
@@ -115,6 +116,20 @@
                             <button id="room-bank-save" type="submit" class="btn bg-indigo-600 rounded-xl px-3 py-2 text-xs font-bold">أضف النسخة للبنك</button>
                         </div>
                     </form>
+                </dialog>
+            </div>
+
+            <div id="tab-players" class="space-y-2 hidden">
+                <p class="text-[11px] text-slate-400 px-1">مكتبات اللاعبين اللي فعّلوها. كشف الكود بيدي صلاحية فتح المكتبة وتعديلها، فمتشاركوش غير مع صاحبها.</p>
+                <input id="players-search" type="search" aria-label="بحث عن لاعب" placeholder="دوّر باسم اللاعب" class="w-full bg-[#0B0F19] border border-[#2A3550] rounded-xl px-3 py-2.5 text-[12px]">
+                <div id="players-status" class="text-[11px] text-slate-400" role="status"></div>
+                <div id="players-list" class="space-y-2"></div>
+                <dialog id="player-library-dialog" class="w-[min(92vw,520px)] max-h-[85vh] overflow-auto m-auto bg-[#151D30] text-white rounded-2xl p-4 border border-[#2A3550] backdrop:bg-black/65">
+                    <div class="flex items-center justify-between gap-2 mb-3">
+                        <h3 id="player-library-title" class="min-w-0 break-words font-black"></h3>
+                        <form method="dialog"><button class="btn chip rounded-xl px-3 py-2 text-xs" type="submit">اقفل</button></form>
+                    </div>
+                    <div id="player-library-cards" class="space-y-2"></div>
                 </dialog>
             </div>
 
@@ -260,6 +275,9 @@
 
         let firestore = null;
         let rooms = [];
+        let players = [], playersLoading = false, playersRequest = 0;
+        let playersError = '';
+        const revealedPlayerCodes = new Set();
         let cardsRoom = '';
         let roomCards = [];
         let cardsStatus = 'idle';
@@ -445,7 +463,7 @@
         // التبويبات
         // ==========================================
         window.switchTab = (tab) => {
-            ['rooms', 'cards', 'bank', 'words', 'feedback'].forEach(t => {
+            ['rooms', 'cards', 'players', 'bank', 'words', 'feedback'].forEach(t => {
                 const panel = document.getElementById('tab-' + t);
                 const btn = document.querySelector('.tab-btn[data-tab="' + t + '"]');
                 if (panel) panel.classList.toggle('hidden', t !== tab);
@@ -459,6 +477,8 @@
             });
             if (tab === 'bank') renderBank();
             if (tab === 'feedback') renderFeedback();
+            if (tab === 'players') void loadPlayers();
+            else revealedPlayerCodes.clear();
         };
 
         // ==========================================
@@ -664,6 +684,81 @@
             document.getElementById('room-bank-status').textContent = '';
             document.getElementById('room-bank-text').value = source.text || '';
             bankCardDialog.showModal();
+        });
+
+        function playerActivity(value) {
+            const ms = typeof value?.toMillis === 'function' ? value.toMillis() : Number(value);
+            return Number.isFinite(ms) && ms > 0 ? fmtDay(ms) : 'مفيش وقت مسجّل';
+        }
+
+        async function loadPlayers() {
+            if (!firestore || currentUid !== ADMIN_UID || playersLoading) return;
+            const request = ++playersRequest;
+            playersLoading = true; playersError = ''; revealedPlayerCodes.clear();
+            players = [];
+            renderPlayers();
+            try {
+                const {collection, getDocsFromServer} = window.__fb;
+                const snap = await getDocsFromServer(collection(firestore, 'artifacts', APP_ID, 'public', 'data', 'players'));
+                if (request !== playersRequest) return;
+                players = snap.docs.map(d => {
+                    const data = d.data() || {};
+                    return {code:d.id, name:typeof data.name === 'string' ? data.name : '', cards:Array.isArray(data.cards) ? data.cards : [], lastAt:data.lastAt};
+                }).sort((a,b) => (b.lastAt?.toMillis?.() || Number(b.lastAt) || 0) - (a.lastAt?.toMillis?.() || Number(a.lastAt) || 0));
+            } catch (err) {
+                if (request !== playersRequest) return;
+                playersError = err?.code === 'permission-denied' ? 'قواعد Firestore لسه مش سامحة للوحة تقرا المكتبات.' : 'ماقدرناش نحمّل مكتبات اللاعبين. جرّب تحديث الصفحة.';
+            } finally {
+                if (request === playersRequest) { playersLoading = false; renderPlayers(); }
+            }
+        }
+
+        function renderPlayers() {
+            const status = document.getElementById('players-status');
+            const box = document.getElementById('players-list');
+            const search = normalizeArabic(document.getElementById('players-search').value).toLowerCase();
+            const filtered = players.filter(p => normalizeArabic(p.name).toLowerCase().includes(search));
+            status.textContent = playersLoading ? 'بنحمّل مكتبات اللاعبين…' : playersError || (filtered.length ? filtered.length + ' مكتبة' : search ? 'مفيش أسماء مطابقة.' : 'مفيش مكتبات متفعّلة لسه.');
+            box.innerHTML = filtered.map(player => {
+                const token = players.indexOf(player);
+                const reveal = revealedPlayerCodes.has(token);
+                return `<article class="card rounded-2xl p-3.5 space-y-2">
+                    <p class="text-sm font-black break-words" dir="auto">${esc(player.name || 'اسم مش متاح')}</p>
+                    <p class="text-[11px] text-slate-400">${player.cards.length} بطاقة • آخر حفظ: ${esc(playerActivity(player.lastAt))}</p>
+                    ${reveal ? `<input class="w-full text-center px-2 py-2 mono text-[12px] text-emerald-200 rounded-lg bg-[#0B0F19] border border-[#2A3550]" dir="ltr" readonly aria-label="كود المكتبة" value="${esc(player.code)}">` : ''}
+                    <div class="flex flex-wrap gap-1.5">
+                        <button type="button" data-library-open="${token}" class="btn chip border border-[#2A3550] rounded-xl px-3 py-2 text-xs font-bold">عرض البطاقات</button>
+                        <button type="button" data-library-reveal="${token}" class="btn chip border border-[#2A3550] rounded-xl px-3 py-2 text-xs font-bold">${reveal ? 'اخفِ الكود' : 'اظهر الكود'}</button>
+                    </div>
+                </article>`;
+            }).join('');
+        }
+
+        document.getElementById('players-search').addEventListener('input', renderPlayers);
+        document.getElementById('players-list').addEventListener('click', event => {
+            if (currentUid !== ADMIN_UID) return;
+            const button = event.target.closest('button[data-library-open],button[data-library-reveal]');
+            if (!button) return;
+            const index = Number(button.dataset.libraryOpen ?? button.dataset.libraryReveal);
+            const player = players[index];
+            if (!player) return;
+            if (button.dataset.libraryReveal !== undefined) {
+                if (revealedPlayerCodes.has(index)) revealedPlayerCodes.delete(index);
+                else revealedPlayerCodes.add(index);
+                renderPlayers();
+                document.querySelector(`[data-library-reveal="${index}"]`)?.focus();
+                return;
+            }
+            document.getElementById('player-library-title').textContent = 'بطاقات ' + (player.name || 'اللاعب');
+            document.getElementById('player-library-cards').innerHTML = player.cards.map(card => {
+                const group = typeof card?.category === 'string' && card.category.startsWith('مجموعة:') ? card.category.slice('مجموعة:'.length) : '';
+                return `<div class="chip border border-[#2A3550] rounded-xl p-3 space-y-1">
+                    <p class="text-xs text-slate-400">${card?.cardType === 'challenge' ? 'تحدي' : 'سؤال'}${group ? ' • ' + esc(group) : ''}</p>
+                    <p class="break-words text-[13px] font-bold">${esc(card?.text || '')}</p>
+                    ${card?.answer && card.answer !== 'إجابة مفتوحة' ? `<p class="break-words text-xs text-slate-300">الإجابة: ${esc(card.answer)}</p>` : ''}
+                </div>`;
+            }).join('') || '<p class="text-xs text-slate-400">المكتبة دي لسه فاضية.</p>';
+            document.getElementById('player-library-dialog').showModal();
         });
 
         function renderWords() {
@@ -1431,6 +1526,7 @@
                     renderCards();
                     if (cardsRoom) void loadSelectedRoomCards(cardsRoom, request);
                 }
+                if (!document.getElementById('tab-players').classList.contains('hidden')) void loadPlayers();
                 void sweepStaleRooms();
             } catch (err) {
                 const code = err && err.code ? err.code : 'error';
